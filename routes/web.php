@@ -39,6 +39,33 @@ Route::post('/login', function (\Illuminate\Http\Request $request) {
     return back()->with('error', 'Email/Username atau kata sandi yang Anda masukkan salah!')->withInput();
 });
 
+Route::get('/register', function () {
+    return Inertia::render('Auth/Register', [
+        'error' => session('error'),
+    ]);
+})->name('register');
+
+Route::get('/forgot-password', function () {
+    return Inertia::render('Auth/ForgotPassword');
+})->name('password.request');
+
+Route::post('/register', function (\App\Http\Requests\RegisterRequest $request) {
+    $validated = $request->validated();
+
+    $user = \App\Models\User::create([
+        'name' => $validated['name'],
+        'email' => $validated['email'],
+        'no_whatsapp' => $validated['no_whatsapp'] ?? null,
+        'password' => \Illuminate\Support\Facades\Hash::make($validated['password']),
+        'role' => 'Customer',
+    ]);
+
+    \Illuminate\Support\Facades\Auth::login($user);
+    $request->session()->regenerate();
+
+    return redirect()->route('dashboard')->with('success', 'Pendaftaran berhasil! Selamat datang, ' . $user->name . '.');
+})->name('register.post');
+
 Route::post('/logout', function (\Illuminate\Http\Request $request) {
     \Illuminate\Support\Facades\Auth::logout();
     $request->session()->invalidate();
@@ -172,7 +199,12 @@ Route::get('/alat/resistor-led', function () {
 
 // Checkout Flow (Section 6)
 Route::get('/checkout', function () {
-    return Inertia::render('Checkout/Ringkasan');
+    $productId = request()->query('product_id');
+    $product = is_numeric($productId) ? \App\Models\Produk::with('kategori')->find($productId) : null;
+
+    return Inertia::render('Checkout/Ringkasan', [
+        'product' => $product,
+    ]);
 })->name('checkout.ringkasan');
 
 Route::get('/checkout/qris', function () {

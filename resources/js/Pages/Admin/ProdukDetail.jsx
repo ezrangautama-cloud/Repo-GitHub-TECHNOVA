@@ -1,8 +1,8 @@
 import React, { useState } from 'react';
-import { Head, Link } from '@inertiajs/react';
+import { Head, Link, router } from '@inertiajs/react';
+import Navbar from '@/Components/Navbar';
 
 export default function ProdukDetail({ course = null }) {
-    const [userDropdownOpen, setUserDropdownOpen] = useState(false);
     const [enrolled, setEnrolled] = useState(false);
     const [toastMessage, setToastMessage] = useState('');
 
@@ -18,6 +18,10 @@ export default function ProdukDetail({ course = null }) {
     };
 
     const handleAccess = () => {
+        if (!isFree && course?.id) {
+            router.visit(`/checkout?product_id=${course.id}`);
+            return;
+        }
         setEnrolled(true);
         showToast('Berhasil mengakses kursus! Materi telah ditambahkan ke akun Anda.');
     };
@@ -74,94 +78,7 @@ export default function ProdukDetail({ course = null }) {
             )}
 
             {/* ===================== TOPBAR NAVBAR ===================== */}
-            <header className="bg-white border-b border-slate-200/80 sticky top-0 z-40 shadow-[0_1px_2px_rgba(0,0,0,0.02)]">
-                <div className="max-w-7xl mx-auto px-6 py-3.5 flex items-center justify-between">
-                    {/* Brand Logo */}
-                    <Link href="/" className="flex items-center gap-3 group">
-                        <div className="w-8 h-8 relative flex items-center justify-center shrink-0">
-                            <svg viewBox="0 0 200 200" fill="none" xmlns="http://www.w3.org/2000/svg" className="w-full h-full drop-shadow-[0_0_10px_rgba(0,240,255,0.85)]">
-                                <polygon points="40,30 60,20 80,30 80,50 60,60 40,50" fill="#00F0FF" />
-                                <polygon points="120,30 140,20 160,30 160,50 140,60 120,50" fill="#00F0FF" />
-                                <path d="M 60 40 H 140 L 100 110 L 80 80 L 120 140 L 100 170 L 60 110" stroke="#00F0FF" strokeWidth="14" strokeLinecap="round" strokeLinejoin="round" />
-                            </svg>
-                        </div>
-                        <span className="text-xl font-black tracking-widest text-[#00F0FF] drop-shadow-[0_0_8px_rgba(0,240,255,0.6)]">
-                            TECHNOVA
-                        </span>
-                    </Link>
-
-                    {/* Navigation Menu Links */}
-                    <nav className="hidden md:flex items-center gap-8 text-xs font-semibold text-slate-700">
-                        <Link href="/" className="hover:text-cyan-600 transition">Beranda</Link>
-                        <Link href="/layanan" className="hover:text-cyan-600 transition">Layanan</Link>
-                        <Link href="/kursus" className="text-slate-900 font-bold hover:text-cyan-600 transition">Kursus</Link>
-                        <Link href="/produk-digital" className="hover:text-cyan-600 transition">Produk Digital</Link>
-                        <Link href="/proyek" className="hover:text-cyan-600 transition">Proyek</Link>
-                        <Link href="/tentang" className="hover:text-cyan-600 transition">Tentang</Link>
-                    </nav>
-
-                    {/* User Profile Badge (NP Nadia Putri) */}
-                    <div className="relative">
-                        <button
-                            onClick={() => setUserDropdownOpen(!userDropdownOpen)}
-                            className="flex items-center gap-3 py-1 pl-1 pr-2 hover:bg-slate-50 rounded-xl transition cursor-pointer"
-                        >
-                            <div className="w-9 h-9 rounded-full bg-[#E0F7FA] text-[#00838F] font-bold text-xs flex items-center justify-center border border-cyan-100">
-                                NP
-                            </div>
-                            <div className="text-left hidden sm:block">
-                                <span className="text-xs font-bold text-slate-900 block leading-tight">
-                                    Nadia Putri
-                                </span>
-                                <span className="text-[11px] text-slate-400 font-medium block leading-tight">
-                                    Akun saya
-                                </span>
-                            </div>
-                            <svg className={`w-3.5 h-3.5 text-slate-400 transition-transform ${userDropdownOpen ? 'rotate-180' : ''}`} fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
-                                <path strokeLinecap="round" strokeLinejoin="round" d="M19 9l-7 7-7-7" />
-                            </svg>
-                        </button>
-
-                        {/* Dropdown Menu */}
-                        {userDropdownOpen && (
-                            <div className="absolute right-0 mt-2 w-48 bg-white border border-slate-200 rounded-xl shadow-lg py-1.5 z-50">
-                                <div className="px-4 py-2 border-b border-slate-100">
-                                    <p className="text-xs font-bold text-slate-800">Nadia Putri</p>
-                                    <p className="text-[11px] text-slate-400">nadia@technova.id</p>
-                                </div>
-                                <Link 
-                                    href="/admin/materi" 
-                                    onClick={() => setUserDropdownOpen(false)}
-                                    className="block px-4 py-2 text-xs text-slate-700 hover:bg-slate-50 font-medium"
-                                >
-                                    Konsol Admin
-                                </Link>
-                                <Link 
-                                    href="/admin/profil" 
-                                    onClick={() => setUserDropdownOpen(false)}
-                                    className="block px-4 py-2 text-xs text-slate-700 hover:bg-slate-50 font-medium"
-                                >
-                                    Profil Peserta
-                                </Link>
-                                <Link 
-                                    href="/admin/pengaturan" 
-                                    onClick={() => setUserDropdownOpen(false)}
-                                    className="block px-4 py-2 text-xs text-slate-700 hover:bg-slate-50 font-medium"
-                                >
-                                    Pengaturan
-                                </Link>
-                                <div className="border-t border-slate-100 my-1"></div>
-                                <Link 
-                                    href="/login" 
-                                    className="block px-4 py-2 text-xs text-rose-600 hover:bg-rose-50 font-medium"
-                                >
-                                    Keluar
-                                </Link>
-                            </div>
-                        )}
-                    </div>
-                </div>
-            </header>
+            <Navbar active="kursus" />
 
             {/* ===================== HERO / BANNER SECTION ===================== */}
             <section className="bg-[#061426] text-white pt-8 pb-14 px-6 border-b border-slate-800 relative overflow-hidden">
@@ -416,21 +333,29 @@ export default function ProdukDetail({ course = null }) {
                                             : 'bg-[#00F0FF] hover:bg-cyan-300 text-[#061426]'
                                     }`}
                                 >
-                                    {enrolled ? 'Materi Terbuka ✓' : 'Akses'}
+                                    {!isFree
+                                        ? 'Beli Kursus — Lanjut ke Pembayaran'
+                                        : enrolled
+                                          ? 'Materi Terbuka ✓'
+                                          : 'Akses'}
                                 </button>
 
                                 <span className="text-[11px] text-slate-400 text-center block mt-3 leading-tight">
-                                    Materi tersedia di akun setelah Anda memilih Akses.
+                                    {!isFree
+                                        ? 'Anda akan diarahkan ke halaman ringkasan pesanan & pembayaran.'
+                                        : 'Materi tersedia di akun setelah Anda memilih Akses.'}
                                 </span>
                             </div>
 
                             {/* Card 5: Langsung mulai belajar */}
                             <div className="bg-[#DDF7F2] border border-[#BCEEE4] rounded-2xl p-5">
                                 <span className="text-xs font-bold text-[#0A5450] block mb-1">
-                                    Langsung mulai belajar
+                                    {!isFree ? 'Pembayaran aman & instan' : 'Langsung mulai belajar'}
                                 </span>
                                 <p className="text-xs text-[#136A63] leading-relaxed">
-                                    Tidak ada proses checkout. Buka materi dari akun TECHNOVA Anda.
+                                    {!isFree
+                                        ? 'Pilih metode QRIS atau Transfer Bank pada halaman checkout untuk membuka akses materi.'
+                                        : 'Tidak ada proses checkout. Buka materi dari akun TECHNOVA Anda.'}
                                 </p>
                             </div>
                         </div>

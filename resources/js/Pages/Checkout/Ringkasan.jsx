@@ -1,13 +1,23 @@
 import React, { useState } from 'react';
-import { Head, Link, router } from '@inertiajs/react';
+import { Head, Link, router, usePage } from '@inertiajs/react';
 import Navbar from '@/Components/Navbar';
 import Footer from '@/Components/Footer';
 
-export default function Ringkasan() {
-    const [buyerName, setBuyerName] = useState('Nadia Putri');
-    const [buyerEmail, setBuyerEmail] = useState('nadia.putri@example.com');
+export default function Ringkasan({ product = null }) {
+    const { auth } = usePage().props;
+    const authUser = auth?.user;
+
+    const [buyerName, setBuyerName] = useState(authUser?.name || 'Peserta TECHNOVA');
+    const [buyerEmail, setBuyerEmail] = useState(authUser?.email || '');
     const [method, setMethod] = useState('qris'); // 'qris' | 'bank'
     const [agreed, setAgreed] = useState(true);
+
+    const itemTitle = product?.nama_produk || 'ESP32 untuk IoT';
+    const itemCategory = product?.kategori?.nama_kategori || 'Kursus';
+    const itemMeta = product ? `${product.level || 'Semua Level'} · ${product.format || 'Video + Proyek'}` : 'Pemula · 18 materi · Video + Proyek';
+    const itemPrice = Number(product?.harga ?? 149000);
+    const formattedPrice = `Rp${itemPrice.toLocaleString('id-ID')}`;
+    const backHref = product?.id ? `/kursus/${product.id}` : '/kursus/pengantar-iot';
 
     const handleContinue = () => {
         if (!agreed) return;
@@ -164,20 +174,20 @@ export default function Ringkasan() {
                             <div className="flex items-center gap-3.5 pb-4 border-b border-[#CFE0EE]">
                                 <img
                                     src="/images/figma/hero-about.png"
-                                    alt="ESP32 untuk IoT"
+                                    alt={itemTitle}
                                     className="w-16 h-16 rounded-lg object-cover shrink-0"
                                 />
                                 <div>
-                                    <p className="text-[11px] font-bold text-[#0D7377]">Kursus</p>
-                                    <p className="text-sm font-bold text-[#0A1D33]">ESP32 untuk IoT</p>
-                                    <p className="text-[11px] text-[#5A6B7F]">Pemula &middot; 18 materi &middot; Video + Proyek</p>
+                                    <p className="text-[11px] font-bold text-[#0D7377]">{itemCategory}</p>
+                                    <p className="text-sm font-bold text-[#0A1D33]">{itemTitle}</p>
+                                    <p className="text-[11px] text-[#5A6B7F]">{itemMeta}</p>
                                 </div>
                             </div>
 
                             <div className="space-y-2 text-xs pb-4 border-b border-[#CFE0EE]">
                                 <div className="flex justify-between">
                                     <span className="text-[#5A6B7F]">Harga kursus</span>
-                                    <span className="font-bold">Rp149.000</span>
+                                    <span className="font-bold">{formattedPrice}</span>
                                 </div>
                                 <div className="flex justify-between">
                                     <span className="text-[#5A6B7F]">Biaya tambahan</span>
@@ -187,7 +197,7 @@ export default function Ringkasan() {
 
                             <div className="flex justify-between items-center">
                                 <span className="text-xs text-[#5A6B7F]">Total pembayaran</span>
-                                <span className="text-xl font-bold text-[#0A1D33]">Rp149.000</span>
+                                <span className="text-xl font-bold text-[#0A1D33]">{formattedPrice}</span>
                             </div>
 
                             <label className="flex items-start gap-2.5 text-[11px] text-[#5A6B7F] cursor-pointer pt-1">
@@ -217,7 +227,7 @@ export default function Ringkasan() {
                         </div>
 
                         <Link
-                            href="/kursus/pengantar-iot"
+                            href={backHref}
                             className="inline-block text-xs font-bold text-[#0D7377] hover:underline"
                         >
                             &larr; Kembali ke detail kursus
