@@ -1,38 +1,46 @@
 import React from 'react';
-import { Head, Link } from '@inertiajs/react';
+import { Head, Link, usePage } from '@inertiajs/react';
 import Navbar from '@/Components/Navbar';
 import Footer from '@/Components/Footer';
 
-export default function Sukses() {
+export default function Sukses({ product = null }) {
+    const { auth } = usePage().props;
+    const authUser = auth?.user;
+
+    const itemTitle = product?.nama_produk || 'ESP32 untuk IoT';
+    const itemCategory = product?.kategori?.nama_kategori || 'Kursus';
+    const itemMeta = product ? `${product.level || 'Semua Level'} · ${product.format || 'Video + Proyek'}` : 'Pemula · 18 materi · Video + Proyek';
+    const itemPrice = Number(product?.harga ?? 149000);
+    const formattedPrice = `Rp${itemPrice.toLocaleString('id-ID')}`;
+    const buyerName = authUser?.name || 'Peserta TECHNOVA';
+    const firstName = buyerName.trim().split(/\s+/)[0];
+    const buyerEmail = authUser?.email || 'peserta@technova.id';
+
     return (
         <div className="min-h-screen flex flex-col bg-[#F4F8FC] text-[#0A1D33] font-sans">
             <Head title="Pembayaran Berhasil — TECHNOVA" />
             <Navbar active="kursus" />
 
-            {/* Dark Stepper Header */}
+            {/* Dark Stepper Header (2 Langkah: Pembayaran -> Selesai) */}
             <section className="bg-[#071A2F] text-white">
                 <div className="max-w-7xl mx-auto px-6 md:px-14 py-8 space-y-5">
                     <div className="space-y-1.5">
                         <p className="text-[11px] text-[#8FA8C2]">
-                            <Link href="/kursus" className="hover:text-white">Kursus</Link> / ESP32 untuk IoT / Pembayaran
+                            <Link href="/kursus" className="hover:text-white">Kursus</Link> / {itemTitle} / Pembayaran
                         </p>
                         <h1 className="text-3xl font-bold text-white">Pembayaran berhasil</h1>
                         <p className="text-sm text-[#AFC4D8]">
-                            Terima kasih, Nadia. Kursus ESP32 untuk IoT kini siap Anda akses.
+                            Terima kasih, {firstName}. Kursus {itemTitle} kini siap Anda akses.
                         </p>
                     </div>
 
-                    <div className="grid grid-cols-3 gap-4 pt-2 border-t border-white/10 text-xs">
-                        <div className="flex items-center gap-2.5 text-[#AFC4D8]">
-                            <span className="w-6 h-6 rounded-full bg-[#3AE7DF] text-[#071A2F] font-bold flex items-center justify-center">&#10003;</span>
-                            <span>Ringkasan pesanan</span>
-                        </div>
+                    <div className="grid grid-cols-2 gap-4 pt-2 border-t border-white/10 text-xs max-w-md">
                         <div className="flex items-center gap-2.5 text-[#AFC4D8]">
                             <span className="w-6 h-6 rounded-full bg-[#3AE7DF] text-[#071A2F] font-bold flex items-center justify-center">&#10003;</span>
                             <span>Pembayaran</span>
                         </div>
                         <div className="flex items-center gap-2.5">
-                            <span className="w-6 h-6 rounded-full bg-[#3AE7DF] text-[#071A2F] font-bold flex items-center justify-center">3</span>
+                            <span className="w-6 h-6 rounded-full bg-[#3AE7DF] text-[#071A2F] font-bold flex items-center justify-center">2</span>
                             <span className="font-bold text-white">Selesai</span>
                         </div>
                     </div>
@@ -64,21 +72,21 @@ export default function Sukses() {
                             <div className="flex items-center gap-4 pb-4 border-b border-[#CFE0EE]">
                                 <img
                                     src="/images/figma/hero-about.png"
-                                    alt="ESP32 untuk IoT"
+                                    alt={itemTitle}
                                     className="w-16 h-16 rounded-lg object-cover shrink-0"
                                 />
                                 <div>
-                                    <p className="text-[11px] font-bold text-[#0D7377]">Kursus</p>
-                                    <p className="text-base font-bold text-[#0A1D33]">ESP32 untuk IoT</p>
-                                    <p className="text-xs text-[#5A6B7F]">Pemula &middot; 18 materi &middot; Video + Proyek</p>
+                                    <p className="text-[11px] font-bold text-[#0D7377]">{itemCategory}</p>
+                                    <p className="text-base font-bold text-[#0A1D33]">{itemTitle}</p>
+                                    <p className="text-xs text-[#5A6B7F]">{itemMeta}</p>
                                 </div>
                             </div>
 
                             <div className="grid grid-cols-2 gap-4 pb-4 border-b border-[#CFE0EE] text-xs">
                                 <div>
                                     <p className="text-[#5A6B7F]">Pembeli</p>
-                                    <p className="font-bold text-[#0A1D33] mt-0.5">Nadia Putri</p>
-                                    <p className="text-[#5A6B7F]">nadia.putri@example.com</p>
+                                    <p className="font-bold text-[#0A1D33] mt-0.5">{buyerName}</p>
+                                    <p className="text-[#5A6B7F]">{buyerEmail}</p>
                                 </div>
                                 <div>
                                     <p className="text-[#5A6B7F]">Metode &amp; waktu pembayaran</p>
@@ -88,11 +96,11 @@ export default function Sukses() {
                             </div>
 
                             <div className="space-y-2 text-xs">
-                                <div className="flex justify-between"><span className="text-[#5A6B7F]">Harga kursus</span><span className="font-bold">Rp149.000</span></div>
+                                <div className="flex justify-between"><span className="text-[#5A6B7F]">Harga kursus</span><span className="font-bold">{formattedPrice}</span></div>
                                 <div className="flex justify-between"><span className="text-[#5A6B7F]">Biaya tambahan</span><span className="font-bold">Rp0</span></div>
                                 <div className="flex justify-between items-center pt-2">
                                     <span className="text-[#5A6B7F]">Jumlah dibayar</span>
-                                    <span className="text-xl font-bold text-[#0A1D33]">Rp149.000</span>
+                                    <span className="text-xl font-bold text-[#0A1D33]">{formattedPrice}</span>
                                 </div>
                             </div>
                         </div>
@@ -114,7 +122,7 @@ export default function Sukses() {
                             </p>
 
                             <ul className="space-y-2 text-xs text-[#0A1D33]">
-                                <li className="flex items-center gap-2"><span className="text-[#139C72] font-bold">&#10003;</span> 18 materi siap dipelajari</li>
+                                <li className="flex items-center gap-2"><span className="text-[#139C72] font-bold">&#10003;</span> Materi siap dipelajari</li>
                                 <li className="flex items-center gap-2"><span className="text-[#139C72] font-bold">&#10003;</span> Video dan proyek praktik</li>
                                 <li className="flex items-center gap-2"><span className="text-[#139C72] font-bold">&#10003;</span> Mulai dari modul pengantar</li>
                             </ul>
@@ -127,10 +135,10 @@ export default function Sukses() {
                                     Akses Kursus
                                 </Link>
                                 <Link
-                                    href="/admin/pesanan"
+                                    href="/dashboard"
                                     className="w-full h-11 bg-white border border-[#CFE0EE] hover:bg-slate-50 text-[#0A1D33] text-xs font-bold rounded-lg flex items-center justify-center transition"
                                 >
-                                    Lihat Pesanan
+                                    Kembali ke Dasbor
                                 </Link>
                             </div>
 

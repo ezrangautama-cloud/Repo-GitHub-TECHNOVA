@@ -197,22 +197,28 @@ Route::get('/alat/resistor-led', function () {
     return Inertia::render('Kalkulator/ResistorLed');
 })->name('alat.resistor-led');
 
-// Checkout Flow (Section 6)
+// Checkout Flow (2 Langkah: Pembayaran QRIS -> Selesai)
 Route::get('/checkout', function () {
     $productId = request()->query('product_id');
-    $product = is_numeric($productId) ? \App\Models\Produk::with('kategori')->find($productId) : null;
-
-    return Inertia::render('Checkout/Ringkasan', [
-        'product' => $product,
-    ]);
+    return redirect()->route('checkout.qris', $productId ? ['product_id' => $productId] : []);
 })->name('checkout.ringkasan');
 
 Route::get('/checkout/qris', function () {
-    return Inertia::render('Checkout/Qris');
+    $productId = request()->query('product_id');
+    $product = is_numeric($productId) ? \App\Models\Produk::with('kategori')->find($productId) : null;
+
+    return Inertia::render('Checkout/Qris', [
+        'product' => $product,
+    ]);
 })->name('checkout.qris');
 
 Route::get('/checkout/sukses', function () {
-    return Inertia::render('Checkout/Sukses');
+    $productId = request()->query('product_id');
+    $product = is_numeric($productId) ? \App\Models\Produk::with('kategori')->find($productId) : null;
+
+    return Inertia::render('Checkout/Sukses', [
+        'product' => $product,
+    ]);
 })->name('checkout.sukses');
 
 // Course and Product Detail Routes

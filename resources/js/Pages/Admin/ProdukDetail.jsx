@@ -19,7 +19,7 @@ export default function ProdukDetail({ course = null }) {
 
     const handleAccess = () => {
         if (!isFree && course?.id) {
-            router.visit(`/checkout?product_id=${course.id}`);
+            router.visit(`/checkout/qris?product_id=${course.id}`);
             return;
         }
         setEnrolled(true);

@@ -1,20 +1,33 @@
 import React from 'react';
-import { Head, Link, router } from '@inertiajs/react';
+import { Head, Link, router, usePage } from '@inertiajs/react';
 import Navbar from '@/Components/Navbar';
 import Footer from '@/Components/Footer';
 
-export default function Qris() {
+export default function Qris({ product = null }) {
+    const { auth } = usePage().props;
+    const authUser = auth?.user;
+
+    const itemTitle = product?.nama_produk || 'ESP32 untuk IoT';
+    const itemCategory = product?.kategori?.nama_kategori || 'Kursus';
+    const itemMeta = product ? `${product.level || 'Semua Level'} · ${product.format || 'Video + Proyek'}` : 'Pemula · 18 materi';
+    const itemPrice = Number(product?.harga ?? 149000);
+    const formattedPrice = `Rp${itemPrice.toLocaleString('id-ID')}`;
+    const buyerName = authUser?.name || 'Peserta TECHNOVA';
+    const buyerEmail = authUser?.email || 'peserta@technova.id';
+    const backHref = product?.id ? `/kursus/${product.id}` : '/kursus';
+    const successHref = product?.id ? `/checkout/sukses?product_id=${product.id}` : '/checkout/sukses';
+
     return (
         <div className="min-h-screen flex flex-col bg-[#F4F8FC] text-[#0A1D33] font-sans">
             <Head title="Menunggu Pembayaran QRIS — TECHNOVA" />
             <Navbar active="kursus" />
 
-            {/* Dark Stepper Header */}
+            {/* Dark Stepper Header (2 Langkah: Pembayaran -> Selesai) */}
             <section className="bg-[#071A2F] text-white">
                 <div className="max-w-7xl mx-auto px-6 md:px-14 py-8 space-y-5">
                     <div className="space-y-1.5">
                         <p className="text-[11px] text-[#8FA8C2]">
-                            <Link href="/kursus" className="hover:text-white">Kursus</Link> / ESP32 untuk IoT / Pembayaran
+                            <Link href="/kursus" className="hover:text-white">Kursus</Link> / {itemTitle} / Pembayaran
                         </p>
                         <h1 className="text-3xl font-bold text-white">Selesaikan pembayaran QRIS</h1>
                         <p className="text-sm text-[#AFC4D8]">
@@ -22,17 +35,13 @@ export default function Qris() {
                         </p>
                     </div>
 
-                    <div className="grid grid-cols-3 gap-4 pt-2 border-t border-white/10 text-xs">
-                        <div className="flex items-center gap-2.5 text-[#AFC4D8]">
-                            <span className="w-6 h-6 rounded-full bg-[#3AE7DF] text-[#071A2F] font-bold flex items-center justify-center">&#10003;</span>
-                            <span>Ringkasan pesanan</span>
-                        </div>
+                    <div className="grid grid-cols-2 gap-4 pt-2 border-t border-white/10 text-xs max-w-md">
                         <div className="flex items-center gap-2.5">
-                            <span className="w-6 h-6 rounded-full bg-[#3AE7DF] text-[#071A2F] font-bold flex items-center justify-center">2</span>
+                            <span className="w-6 h-6 rounded-full bg-[#3AE7DF] text-[#071A2F] font-bold flex items-center justify-center">1</span>
                             <span className="font-bold text-white">Pembayaran</span>
                         </div>
                         <div className="flex items-center gap-2.5 text-[#8FA8C2]">
-                            <span className="w-6 h-6 rounded-full bg-white/10 text-white font-bold flex items-center justify-center">3</span>
+                            <span className="w-6 h-6 rounded-full bg-white/10 text-white font-bold flex items-center justify-center">2</span>
                             <span>Selesai</span>
                         </div>
                     </div>
@@ -73,7 +82,7 @@ export default function Qris() {
                                 <div className="sm:col-span-7 space-y-4">
                                     <div>
                                         <p className="text-xs text-[#5A6B7F]">Jumlah yang dibayar</p>
-                                        <p className="text-3xl font-bold text-[#0A1D33] mt-0.5">Rp149.000</p>
+                                        <p className="text-3xl font-bold text-[#0A1D33] mt-0.5">{formattedPrice}</p>
                                         <p className="text-[11px] text-[#5A6B7F]">Sudah termasuk biaya tambahan Rp0.</p>
                                     </div>
                                     <div className="border-t border-[#CFE0EE] pt-3">
@@ -88,16 +97,16 @@ export default function Qris() {
                             <div className="space-y-3 text-center">
                                 <button
                                     type="button"
-                                    onClick={() => router.visit('/checkout/sukses')}
+                                    onClick={() => router.visit(successHref)}
                                     className="w-full h-11 bg-[#3AE7DF] hover:bg-cyan-300 text-[#0B1F3A] text-xs font-bold rounded-lg transition cursor-pointer"
                                 >
                                     Cek Status Pembayaran
                                 </button>
                                 <Link
-                                    href="/checkout"
+                                    href={backHref}
                                     className="inline-block text-xs font-bold text-[#0D7377] hover:underline"
                                 >
-                                    &larr; Kembali / ganti metode pembayaran
+                                    &larr; Kembali ke detail kursus
                                 </Link>
                             </div>
                         </div>
@@ -116,7 +125,7 @@ export default function Qris() {
                                     <span className="w-6 h-6 rounded-full bg-[#E6F8F6] text-[#0D7377] font-bold flex items-center justify-center shrink-0">2</span>
                                     <div>
                                         <p className="font-bold text-[#0A1D33]">Pindai QRIS dan periksa jumlah</p>
-                                        <p className="text-[#5A6B7F]">Pada transaksi aktif, pastikan totalnya Rp149.000 sebelum mengonfirmasi.</p>
+                                        <p className="text-[#5A6B7F]">Pada transaksi aktif, pastikan totalnya {formattedPrice} sebelum mengonfirmasi.</p>
                                     </div>
                                 </div>
                                 <div className="flex items-start gap-3">
@@ -139,31 +148,28 @@ export default function Qris() {
                             <div className="flex items-center gap-3 pb-4 border-b border-[#CFE0EE]">
                                 <img
                                     src="/images/figma/hero-about.png"
-                                    alt="ESP32 untuk IoT"
+                                    alt={itemTitle}
                                     className="w-14 h-14 rounded-lg object-cover shrink-0"
                                 />
                                 <div>
-                                    <p className="text-[11px] font-bold text-[#0D7377]">Kursus</p>
-                                    <p className="text-sm font-bold text-[#0A1D33]">ESP32 untuk IoT</p>
-                                    <p className="text-[11px] text-[#5A6B7F]">Pemula &middot; 18 materi</p>
+                                    <p className="text-[11px] font-bold text-[#0D7377]">{itemCategory}</p>
+                                    <p className="text-sm font-bold text-[#0A1D33]">{itemTitle}</p>
+                                    <p className="text-[11px] text-[#5A6B7F]">{itemMeta}</p>
                                 </div>
                             </div>
 
                             <div className="space-y-2 text-xs pb-4 border-b border-[#CFE0EE]">
-                                <div className="flex justify-between"><span className="text-[#5A6B7F]">Harga kursus</span><span className="font-bold">Rp149.000</span></div>
+                                <div className="flex justify-between"><span className="text-[#5A6B7F]">Harga kursus</span><span className="font-bold">{formattedPrice}</span></div>
                                 <div className="flex justify-between"><span className="text-[#5A6B7F]">Biaya tambahan</span><span className="font-bold">Rp0</span></div>
-                                <div className="flex justify-between pt-1"><span className="text-[#5A6B7F]">Total</span><span className="text-base font-bold">Rp149.000</span></div>
+                                <div className="flex justify-between pt-1"><span className="text-[#5A6B7F]">Total</span><span className="text-base font-bold">{formattedPrice}</span></div>
                             </div>
 
                             <div className="space-y-1 text-xs">
-                                <div className="flex justify-between"><span className="text-[#5A6B7F]">Pembeli</span><span className="font-bold">Nadia Putri</span></div>
-                                <p className="text-[11px] text-[#5A6B7F]">nadia.putri@example.com</p>
+                                <div className="flex justify-between"><span className="text-[#5A6B7F]">Pembeli</span><span className="font-bold">{buyerName}</span></div>
+                                <p className="text-[11px] text-[#5A6B7F]">{buyerEmail}</p>
                                 <div className="flex justify-between pt-1"><span className="text-[#5A6B7F]">Metode</span><span className="font-bold">QRIS</span></div>
                             </div>
                         </div>
-                        <p className="text-xs text-[#5A6B7F]">
-                            Belum membayar? Anda dapat kembali untuk mengganti metode tanpa mengubah produk pesanan.
-                        </p>
                     </div>
                 </div>
             </main>
