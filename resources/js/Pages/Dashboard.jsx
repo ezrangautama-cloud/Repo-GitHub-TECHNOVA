@@ -1,8 +1,10 @@
 import React from 'react';
-import { Head, Link } from '@inertiajs/react';
+import { Head, Link, usePage } from '@inertiajs/react';
 import PortalLayout from '@/Layouts/PortalLayout';
 
 export default function Dashboard() {
+    const { auth } = usePage().props;
+    const firstName = (auth?.user?.name || 'Peserta').trim().split(/\s+/)[0];
     const transactions = [
         {
             id: 'INV-240318',
@@ -38,7 +40,7 @@ export default function Dashboard() {
             <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-6">
                 <div>
                     <h1 className="text-2xl lg:text-3xl font-extrabold text-[#0B1727] tracking-tight">
-                        Selamat datang kembali, Nadia!
+                        Selamat datang kembali, {firstName}!
                     </h1>
                     <p className="text-xs text-slate-500 mt-1">
                         Terus belajar, berkarya, dan pantau permintaan Anda.

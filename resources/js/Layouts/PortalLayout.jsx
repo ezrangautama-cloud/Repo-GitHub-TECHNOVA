@@ -1,17 +1,35 @@
 import React, { useState } from 'react';
-import { Link } from '@inertiajs/react';
+import { Link, usePage } from '@inertiajs/react';
 
 export default function PortalLayout({ 
     children, 
     activeMenu = 'dasbor', 
     searchPlaceholder = 'Cari kursus, layanan, atau materi...',
     user = {
-        name: 'Nadia Putri',
+        name: 'Peserta TECHNOVA',
         track: 'Peserta',
         role: 'Peserta',
         subRole: 'Peserta'
     }
 }) {
+    const { auth } = usePage().props;
+    const authUser = auth?.user;
+    const activeUser = authUser
+        ? {
+              name: authUser.name,
+              role: authUser.role === 'Admin' ? 'Admin' : 'Peserta',
+              subRole: authUser.email || 'Peserta',
+              avatar: authUser.avatar || null,
+          }
+        : user;
+
+    const initials = (activeUser.name || 'PT')
+        .trim()
+        .split(/\s+/)
+        .slice(0, 2)
+        .map((part) => part[0]?.toUpperCase() || '')
+        .join('') || 'PT';
+
     const [sidebarOpen, setSidebarOpen] = useState(false);
     const [userDropdownOpen, setUserDropdownOpen] = useState(false);
     const [searchQuery, setSearchQuery] = useState('');
@@ -86,7 +104,7 @@ export default function PortalLayout({
                             PORTAL PESERTA
                         </span>
                         <span className="text-sm font-bold text-white block mt-0.5 truncate">
-                            {user.name}
+                            {activeUser.name}
                         </span>
                     </div>
 
@@ -112,7 +130,9 @@ export default function PortalLayout({
                         {/* Logout Button (Cyan) */}
                         <div className="pt-2">
                             <Link
-                                href="/login"
+                                href="/logout"
+                                method="post"
+                                as="button"
                                 className="w-full flex items-center justify-between px-4 py-2.5 rounded-xl text-xs font-bold bg-[#00F0FF] hover:bg-cyan-300 text-[#061426] transition shadow-xs cursor-pointer active:scale-95"
                             >
                                 <span>Logout</span>
@@ -180,15 +200,23 @@ export default function PortalLayout({
                                 onClick={() => setUserDropdownOpen(!userDropdownOpen)}
                                 className="flex items-center gap-2.5 py-1 pl-1 pr-2 hover:bg-slate-50 rounded-xl transition cursor-pointer"
                             >
-                                <div className="w-8 h-8 rounded-full bg-[#0B1F3A] text-[#00F0FF] font-bold text-xs flex items-center justify-center shadow-xs">
-                                    NP
-                                </div>
+                                {activeUser.avatar ? (
+                                    <img
+                                        src={activeUser.avatar}
+                                        alt={activeUser.name}
+                                        className="w-8 h-8 rounded-full object-cover shadow-xs"
+                                    />
+                                ) : (
+                                    <div className="w-8 h-8 rounded-full bg-[#0B1F3A] text-[#00F0FF] font-bold text-xs flex items-center justify-center shadow-xs">
+                                        {initials}
+                                    </div>
+                                )}
                                 <div className="text-left hidden sm:block">
                                     <span className="text-xs font-bold text-slate-800 block leading-tight">
-                                        {user.name}
+                                        {activeUser.name}
                                     </span>
                                     <span className="text-[11px] text-slate-400 font-medium block leading-tight">
-                                        {user.role}
+                                        {activeUser.role}
                                     </span>
                                 </div>
                                 <svg className={`w-3.5 h-3.5 text-slate-400 transition-transform ${userDropdownOpen ? 'rotate-180' : ''}`} fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
@@ -199,8 +227,8 @@ export default function PortalLayout({
                             {userDropdownOpen && (
                                 <div className="absolute right-0 mt-2 w-48 bg-white border border-slate-200 rounded-xl shadow-lg py-1.5 z-50">
                                     <div className="px-4 py-2 border-b border-slate-100">
-                                        <p className="text-xs font-bold text-slate-800">{user.name}</p>
-                                        <p className="text-[11px] text-slate-400">{user.subRole}</p>
+                                        <p className="text-xs font-bold text-slate-800 truncate">{activeUser.name}</p>
+                                        <p className="text-[11px] text-slate-400 truncate">{activeUser.subRole}</p>
                                     </div>
                                     <Link 
                                         href="/dashboard" 
@@ -225,8 +253,10 @@ export default function PortalLayout({
                                     </Link>
                                     <div className="border-t border-slate-100 my-1"></div>
                                     <Link 
-                                        href="/login" 
-                                        className="block px-4 py-2 text-xs text-rose-600 hover:bg-rose-50 font-medium"
+                                        href="/logout"
+                                        method="post"
+                                        as="button"
+                                        className="w-full text-left block px-4 py-2 text-xs text-rose-600 hover:bg-rose-50 font-medium cursor-pointer"
                                     >
                                         Logout
                                     </Link>
