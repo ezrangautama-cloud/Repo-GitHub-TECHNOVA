@@ -21,13 +21,12 @@ export default function AdminLayout({
 
     const [sidebarOpen, setSidebarOpen] = useState(false);
 
-    // Primary admin menu items matching Figma design
+    // Primary admin menu items matching Proto design
     const defaultMenuItems = [
         { key: 'kursus', label: 'Kursus', href: '/admin/kursus' },
         { key: 'produk-digital', label: 'Produk Digital', href: '/admin/produk-digital' },
         { key: 'proyek', label: 'Proyek', href: '/admin/proyek' },
         { key: 'pesanan', label: 'Pesanan', href: '/admin/pesanan' },
-        { key: 'konsultasi', label: 'Konsultasi', href: '/admin/konsultasi' },
     ];
 
     // Additional admin pages if currently active
@@ -109,22 +108,40 @@ export default function AdminLayout({
                                 </Link>
                             );
                         })}
+
+                        {/* Logout Box matching Proto sidebar */}
+                        <div className="pt-3">
+                            <Link
+                                href="/logout"
+                                method="post"
+                                as="button"
+                                className="w-full text-left block bg-[#0B1E34] border border-slate-700/60 hover:border-cyan-500/40 rounded-xl px-4 py-2.5 text-xs font-bold text-cyan-400 transition cursor-pointer"
+                            >
+                                Logout
+                            </Link>
+                        </div>
+
+                        {/* Konsultasi item below Logout matching Proto sidebar */}
+                        <div className="pt-1.5">
+                            <Link
+                                href="/admin/konsultasi"
+                                className={`w-full block px-4 py-2.5 rounded-xl text-sm font-semibold transition ${
+                                    activeMenu === 'konsultasi'
+                                        ? 'bg-[#3AE7DF] text-[#061426] font-bold shadow-xs'
+                                        : 'text-white hover:bg-slate-800/50'
+                                }`}
+                            >
+                                Konsultasi
+                            </Link>
+                        </div>
                     </nav>
                 </div>
 
                 {/* Footer Status Widget */}
                 <div className="pt-6 border-t border-slate-800/80">
-                    <div className="bg-[#0B1E34] border border-slate-700/60 rounded-xl p-3">
-                        <div className="flex items-center gap-2 mb-1">
-                            <span className="w-2 h-2 rounded-full bg-cyan-400"></span>
-                            <span className="text-[10px] font-bold tracking-wider text-cyan-400 uppercase">
-                                SISTEM AKTIF
-                            </span>
-                        </div>
-                        <p className="text-xs text-slate-400 font-medium">
-                            Ruang kerja TECHNOVA · v2.4
-                        </p>
-                    </div>
+                    <p className="text-xs text-slate-400 font-medium px-2">
+                        Ruang kerja TECHNOVA · v2.4
+                    </p>
                 </div>
             </aside>
 

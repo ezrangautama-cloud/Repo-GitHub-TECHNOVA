@@ -1,5 +1,6 @@
 import React from 'react';
-import { useForm } from '@inertiajs/react';
+import { Head, Link, useForm } from '@inertiajs/react';
+import Navbar from '@/Components/Navbar';
 
 export default function Login({ error = null, success = null }) {
     const { data, setData, post, processing, errors } = useForm({
@@ -14,99 +15,90 @@ export default function Login({ error = null, success = null }) {
     };
 
     return (
-        <div class="font-sans antialiased bg-white min-h-screen w-full m-0 p-0 overflow-x-hidden">
-            <div class="w-full min-h-screen grid grid-cols-1 md:grid-cols-2 m-0 p-0">
-                {/* Left Half: Login Form */}
-                <div class="w-full min-h-screen bg-white flex flex-col justify-center items-center px-6 py-12 md:px-16">
-                    <div class="w-full max-w-sm mx-auto">
-                        <h1 className="text-3xl font-extrabold text-[#0B1727] text-center mb-6">
-                            Login
-                        </h1>
+        <div className="font-sans antialiased bg-[#F4F8FC] text-[#0A1D33] min-h-screen flex flex-col">
+            <Head title="Masuk ke TECHNOVA" />
 
-                        {error && (
-                            <div className="mb-5 bg-rose-50 border border-rose-200 text-rose-700 px-4 py-2.5 rounded-lg text-xs font-semibold">
-                                {error}
-                            </div>
-                        )}
+            <Navbar active="" />
 
-                        {success && (
-                            <div className="mb-5 bg-emerald-50 border border-emerald-200 text-emerald-700 px-4 py-2.5 rounded-lg text-xs font-semibold">
-                                {success}
-                            </div>
-                        )}
+            <main className="flex-1 flex items-center justify-center px-4 py-12">
+                <div className="w-full max-w-[460px] bg-white border border-[#CFE0EE] rounded-2xl p-8 shadow-xs">
+                    <h1 className="text-2xl font-extrabold text-[#0A1D33]">
+                        Masuk ke TECHNOVA
+                    </h1>
+                    <p className="text-xs text-[#5A6B7F] mt-1.5 leading-relaxed">
+                        Masuk menggunakan akun terdaftar atau akun Google Anda untuk mengakses portal peserta dan layanan.
+                    </p>
 
-                        <form onSubmit={submit} class="space-y-6">
-                            <div>
-                                <label htmlFor="username" class="block text-sm font-semibold text-slate-700 mb-2">
-                                    User Name
-                                </label>
+                    {error && (
+                        <div className="mt-4 bg-rose-50 border border-rose-200 text-rose-700 px-4 py-2.5 rounded-lg text-xs font-semibold">
+                            {error}
+                        </div>
+                    )}
+
+                    {success && (
+                        <div className="mt-4 bg-emerald-50 border border-emerald-200 text-emerald-700 px-4 py-2.5 rounded-lg text-xs font-semibold">
+                            {success}
+                        </div>
+                    )}
+
+                    <form onSubmit={submit} className="mt-5 space-y-4">
+                        <div>
+                            <label htmlFor="username" className="block text-xs font-bold text-[#0A1D33] mb-1.5">
+                                Email
+                            </label>
+                            <input
+                                type="text"
+                                id="username"
+                                value={data.username}
+                                onChange={(e) => setData('username', e.target.value)}
+                                required
+                                autoFocus
+                                placeholder="nama@email.com"
+                                className="w-full bg-[#F4F8FC] border border-[#CFE0EE] rounded-lg px-3.5 py-2.5 text-sm text-[#0A1D33] placeholder:text-[#5A6B7F]/70 focus:outline-none focus:ring-2 focus:ring-[#3AE7DF]/50 focus:border-[#3AE7DF] transition"
+                            />
+                            {errors.username && <div className="text-rose-600 text-xs mt-1">{errors.username}</div>}
+                        </div>
+
+                        <div>
+                            <label htmlFor="password" className="block text-xs font-bold text-[#0A1D33] mb-1.5">
+                                Kata sandi
+                            </label>
+                            <input
+                                type="password"
+                                id="password"
+                                value={data.password}
+                                onChange={(e) => setData('password', e.target.value)}
+                                required
+                                placeholder="Masukkan kata sandi"
+                                className="w-full bg-[#F4F8FC] border border-[#CFE0EE] rounded-lg px-3.5 py-2.5 text-sm text-[#0A1D33] placeholder:text-[#5A6B7F]/70 focus:outline-none focus:ring-2 focus:ring-[#3AE7DF]/50 focus:border-[#3AE7DF] transition"
+                            />
+                            {errors.password && <div className="text-rose-600 text-xs mt-1">{errors.password}</div>}
+                        </div>
+
+                        <div className="flex items-center justify-between text-xs text-[#5A6B7F]">
+                            <label className="flex items-center gap-2 cursor-pointer select-none">
                                 <input
-                                    type="text"
-                                    id="username"
-                                    value={data.username}
-                                    onChange={(e) => setData('username', e.target.value)}
-                                    required
-                                    autoFocus
-                                    class="w-full bg-slate-200 border border-transparent rounded-lg px-4 py-3 text-slate-900 focus:outline-none focus:ring-2 focus:ring-cyan-400 focus:bg-white transition"
+                                    type="checkbox"
+                                    checked={data.remember}
+                                    onChange={(e) => setData('remember', e.target.checked)}
+                                    className="w-4 h-4 rounded border-[#CFE0EE] text-[#071A2F] focus:ring-[#3AE7DF]"
                                 />
-                                {errors.username && <div class="text-red-500 text-xs mt-1">{errors.username}</div>}
-                            </div>
+                                <span>Ingat saya</span>
+                            </label>
+                        </div>
 
-                            <div>
-                                <label htmlFor="password" class="block text-sm font-semibold text-slate-700 mb-2">
-                                    Password
-                                </label>
-                                <input
-                                    type="password"
-                                    id="password"
-                                    value={data.password}
-                                    onChange={(e) => setData('password', e.target.value)}
-                                    required
-                                    class="w-full bg-slate-200 border border-transparent rounded-lg px-4 py-3 text-slate-900 focus:outline-none focus:ring-2 focus:ring-cyan-400 focus:bg-white transition"
-                                />
-                                {errors.password && <div class="text-red-500 text-xs mt-1">{errors.password}</div>}
-                            </div>
-
-                            <div class="flex items-center justify-between text-xs text-slate-600 pt-1">
-                                <label class="flex items-center gap-2 cursor-pointer select-none">
-                                    <input
-                                        type="checkbox"
-                                        checked={data.remember}
-                                        onChange={(e) => setData('remember', e.target.checked)}
-                                        class="w-4 h-4 rounded border-slate-300 text-cyan-500 focus:ring-cyan-400"
-                                    />
-                                    <span>Remember Me</span>
-                                </label>
-
-                                <a href="#" class="text-slate-500 hover:text-cyan-600 transition">
-                                    Forgot Password?
-                                </a>
-                            </div>
-
-                            <div className="pt-2">
-                                <button
-                                    type="submit"
-                                    disabled={processing}
-                                    className="w-full bg-slate-300 hover:bg-slate-400 text-[#0B1727] font-bold py-3 px-6 rounded-lg transition duration-200 shadow-xs cursor-pointer"
-                                >
-                                    Login
-                                </button>
-                            </div>
-
-                            <div className="relative my-4">
-                                <div className="absolute inset-0 flex items-center">
-                                    <div className="w-full border-t border-slate-200"></div>
-                                </div>
-                                <div className="relative flex justify-center text-xs uppercase">
-                                    <span className="bg-white px-3 text-slate-400 font-semibold">
-                                        Atau masuk dengan
-                                    </span>
-                                </div>
-                            </div>
+                        <div className="space-y-2.5 pt-1">
+                            <button
+                                type="submit"
+                                disabled={processing}
+                                className="w-full bg-[#3AE7DF] hover:bg-cyan-300 disabled:opacity-60 text-[#071A2F] font-bold py-2.5 px-4 rounded-lg text-xs transition cursor-pointer"
+                            >
+                                {processing ? 'Memproses...' : 'Masuk'}
+                            </button>
 
                             <a
                                 href="/auth/google"
-                                className="w-full border border-slate-300 hover:border-slate-400 hover:bg-slate-50 text-slate-700 font-bold py-2.5 px-4 rounded-lg flex items-center justify-center gap-3 transition shadow-xs cursor-pointer text-sm"
+                                className="w-full bg-white border border-[#CFE0EE] hover:bg-[#F4F8FC] text-[#0A1D33] font-bold py-2.5 px-4 rounded-lg flex items-center justify-center gap-2.5 text-xs transition cursor-pointer"
                             >
                                 <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24">
                                     <path
@@ -128,42 +120,34 @@ export default function Login({ error = null, success = null }) {
                                 </svg>
                                 <span>Login dengan Google</span>
                             </a>
-                        </form>
 
-                        <div class="mt-8 text-xs text-slate-500 text-left">
-                            <span>New User? </span>
-                            <a href="#" class="text-slate-600 hover:text-cyan-600 font-semibold transition">
-                                Sign Up
-                            </a>
+                            <Link
+                                href="/register"
+                                className="w-full block text-center bg-[#3AE7DF] hover:bg-cyan-300 text-[#071A2F] font-bold py-2.5 px-4 rounded-lg text-xs transition"
+                            >
+                                Buat akun
+                            </Link>
+
+                            <Link
+                                href="/forgot-password"
+                                className="w-full block text-center bg-[#3AE7DF] hover:bg-cyan-300 text-[#071A2F] font-bold py-2.5 px-4 rounded-lg text-xs transition"
+                            >
+                                Lupa kata sandi
+                            </Link>
                         </div>
+                    </form>
+
+                    <div className="mt-5 text-center">
+                        <Link
+                            href="/"
+                            className="inline-flex items-center gap-1.5 text-xs font-medium text-[#0A1D33] hover:text-cyan-700 transition"
+                        >
+                            <span>Lanjut ke beranda tanpa akun</span>
+                            <span>&rarr;</span>
+                        </Link>
                     </div>
                 </div>
-
-                {/* Right Half: Technova Banner */}
-                <div class="w-full min-h-screen bg-[#0B1727] hidden md:flex flex-col items-center justify-center relative overflow-hidden">
-                    <div class="absolute w-80 h-80 bg-cyan-500/20 rounded-full blur-3xl pointer-events-none"></div>
-
-                    <div class="relative z-10 flex flex-col items-center">
-                        <div class="w-48 h-48 mb-8 relative flex items-center justify-center">
-                            <svg viewBox="0 0 200 200" fill="none" xmlns="http://www.w3.org/2000/svg" class="w-full h-full drop-shadow-[0_0_20px_rgba(0,240,255,0.85)]">
-                                <polygon points="40,30 60,20 80,30 80,50 60,60 40,50" fill="#00F0FF" />
-                                <polygon points="120,30 140,20 160,30 160,50 140,60 120,50" fill="#00F0FF" />
-                                <path d="M 60 40 H 140 L 100 110 L 80 80 L 120 140 L 100 170 L 60 110" stroke="#00F0FF" stroke-width="14" stroke-linecap="round" stroke-linejoin="round" />
-                                <line x1="140" y1="40" x2="100" y2="110" stroke="#1E293B" stroke-width="4" />
-                                <circle cx="140" cy="40" r="5" fill="#1E293B" />
-                                <circle cx="100" cy="110" r="5" fill="#1E293B" />
-                                <line x1="75" y1="90" x2="115" y2="135" stroke="#1E293B" stroke-width="4" />
-                                <circle cx="75" cy="90" r="5" fill="#1E293B" />
-                                <circle cx="115" cy="135" r="5" fill="#1E293B" />
-                            </svg>
-                        </div>
-
-                        <h2 class="text-4xl font-black text-cyan-400 tracking-wider drop-shadow-[0_0_14px_rgba(0,240,255,0.7)]">
-                            TECHNOVA
-                        </h2>
-                    </div>
-                </div>
-            </div>
+            </main>
         </div>
     );
 }
