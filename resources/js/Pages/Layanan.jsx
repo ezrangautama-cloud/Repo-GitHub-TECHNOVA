@@ -66,9 +66,24 @@ export default function Layanan({ initialServices = null }) {
         setTimeout(() => setToastMessage(''), 3500);
     };
 
+    const normalizeServices = (list) =>
+        list.map((item, idx) => ({
+            ...item,
+            tags:
+                Array.isArray(item.tags) && item.tags.length > 0
+                    ? item.tags
+                    : [item.kategori?.nama_kategori || 'Engineering', item.format || 'Solusi'].filter(Boolean),
+            highlight:
+                item.highlight ||
+                FALLBACK_SERVICES[idx % FALLBACK_SERVICES.length]?.highlight ||
+                'Solusi Teknik Andal',
+            linkAlat: FALLBACK_SERVICES[idx % FALLBACK_SERVICES.length]?.linkAlat || '/alat',
+            namaAlat: FALLBACK_SERVICES[idx % FALLBACK_SERVICES.length]?.namaAlat || 'Alat Rekayasa',
+        }));
+
     const [services, setServices] = useState(() => {
         if (Array.isArray(initialServices) && initialServices.length > 0) {
-            return initialServices;
+            return normalizeServices(initialServices);
         }
         return FALLBACK_SERVICES;
     });
@@ -82,15 +97,7 @@ export default function Layanan({ initialServices = null }) {
             .then((res) => (res.ok ? res.json() : null))
             .then((json) => {
                 if (Array.isArray(json?.data) && json.data.length > 0) {
-                    setServices(
-                        json.data.map((item, idx) => ({
-                            ...item,
-                            tags: item.tags || [item.kategori?.nama_kategori || 'Engineering', item.format || 'Solusi'].filter(Boolean),
-                            highlight: item.highlight || FALLBACK_SERVICES[idx % FALLBACK_SERVICES.length]?.highlight || 'Solusi Teknik Andal',
-                            linkAlat: FALLBACK_SERVICES[idx % FALLBACK_SERVICES.length]?.linkAlat || '/alat',
-                            namaAlat: FALLBACK_SERVICES[idx % FALLBACK_SERVICES.length]?.namaAlat || 'Alat Rekayasa',
-                        }))
-                    );
+                    setServices(normalizeServices(json.data));
                 }
             })
             .catch(() => {});
@@ -393,7 +400,7 @@ export default function Layanan({ initialServices = null }) {
 
                                 {/* Tags */}
                                 <div className="flex flex-wrap gap-2 mb-6">
-                                    {service.tags.map((tag, tIdx) => (
+                                    {(service.tags || []).map((tag, tIdx) => (
                                         <span
                                             key={tIdx}
                                             className="text-[10px] font-medium bg-slate-50 border border-slate-200 text-slate-600 px-2.5 py-0.5 rounded-md"
