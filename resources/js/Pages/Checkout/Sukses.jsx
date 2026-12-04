@@ -3,7 +3,7 @@ import { Head, Link, usePage } from '@inertiajs/react';
 import Navbar from '@/Components/Navbar';
 import Footer from '@/Components/Footer';
 
-export default function Sukses({ product = null }) {
+export default function Sukses({ product = null, orderId = null }) {
     const { auth } = usePage().props;
     const authUser = auth?.user;
 
@@ -62,7 +62,7 @@ export default function Sukses({ product = null }) {
                             <div className="flex items-center justify-between border-b border-[#CFE0EE] pb-4">
                                 <div>
                                     <h2 className="text-lg font-bold text-[#0A1D33]">Bukti pembayaran</h2>
-                                    <p className="text-xs text-[#5A6B7F]">TN-20261030-001</p>
+                                    <p className="text-xs text-[#5A6B7F]">{orderId || 'TN-20261030-001'}</p>
                                 </div>
                                 <span className="bg-[#E7F8F1] text-[#139C72] text-xs font-bold px-3 py-1 rounded-full">
                                     Berhasil
@@ -90,8 +90,8 @@ export default function Sukses({ product = null }) {
                                 </div>
                                 <div>
                                     <p className="text-[#5A6B7F]">Metode &amp; waktu pembayaran</p>
-                                    <p className="font-bold text-[#0A1D33] mt-0.5">QRIS</p>
-                                    <p className="text-[#5A6B7F]">30 Oktober 2026, 14.12 WIB</p>
+                                    <p className="font-bold text-[#0A1D33] mt-0.5">Midtrans</p>
+                                    <p className="text-[#5A6B7F]">Terverifikasi Otomatis</p>
                                 </div>
                             </div>
 

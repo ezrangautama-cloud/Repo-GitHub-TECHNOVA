@@ -209,6 +209,11 @@ Route::get('/checkout/qris', function () {
 
     return Inertia::render('Checkout/Qris', [
         'product' => $product,
+        'midtrans' => [
+            'client_key' => config('midtrans.client_key'),
+            'snap_js_url' => config('midtrans.snap_js_url'),
+            'is_configured' => !empty(config('midtrans.server_key')) && !empty(config('midtrans.client_key')),
+        ],
     ]);
 })->name('checkout.qris');
 
@@ -218,6 +223,7 @@ Route::get('/checkout/sukses', function () {
 
     return Inertia::render('Checkout/Sukses', [
         'product' => $product,
+        'orderId' => request()->query('order_id'),
     ]);
 })->name('checkout.sukses');
 
