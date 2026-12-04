@@ -1,8 +1,11 @@
 import React, { useState } from 'react';
-import { Head } from '@inertiajs/react';
+import { Head, usePage } from '@inertiajs/react';
 import PortalLayout from '@/Layouts/PortalLayout';
 
 export default function LayananSaya() {
+    const { auth } = usePage().props;
+    const authUser = auth?.user;
+
     const [requests, setRequests] = useState([
         {
             id: 'REQ-00842',
@@ -10,8 +13,9 @@ export default function LayananSaya() {
             subtitle: 'REQ-00842 · Diajukan 16 Mar 2026',
             status: 'Selesai',
             statusType: 'success', // 'success' | 'pending'
-            actionText: null,
-            detail: 'Konsultasi perancangan arsitektur IoT MQTT dengan broker cloud dan visualisasi data real-time.'
+            detail: 'Konsultasi perancangan arsitektur IoT MQTT dengan broker cloud dan visualisasi data real-time.',
+            adminResponse: 'Halo! Untuk arsitektur IoT dengan ESP32 dan sensor DHT22, kami menyarankan penggunaan protokol MQTT melalui broker HiveMQ atau EMQX dengan interval pengiriman setiap 5 detik. Gunakan library PubSubClient pada Arduino IDE dan kirim payload dalam format JSON agar mudah ditampilkan pada dasbor real-time.',
+            respondedAt: '16 Mar 2026, 15:30 WIB'
         },
         {
             id: 'REQ-00843',
@@ -19,8 +23,9 @@ export default function LayananSaya() {
             subtitle: 'Diskusi kebutuhan dan kendala pembacaan sensor.',
             status: 'Menunggu balasan',
             statusType: 'pending',
-            actionText: 'Balasan akan dikirim melalui email',
-            detail: 'Kendala drift pembacaan sensor DHT22 dan kebutuhan kalibrasi presisi dengan probe digital.'
+            detail: 'Kendala drift pembacaan sensor DHT22 dan kebutuhan kalibrasi presisi dengan probe digital.',
+            adminResponse: null,
+            respondedAt: null
         },
         {
             id: 'REQ-00841',
@@ -28,8 +33,9 @@ export default function LayananSaya() {
             subtitle: 'Tinjauan rangkaian dan panduan langkah berikutnya.',
             status: 'Selesai',
             statusType: 'success',
-            actionText: 'Sudah dibalas melalui email',
-            detail: 'Evaluasi pemilihan resistor pembagi tegangan dan perlindungan input analog ESP32.'
+            detail: 'Evaluasi pemilihan resistor pembagi tegangan dan perlindungan input analog ESP32.',
+            adminResponse: 'Untuk melindungi pin ADC ESP32 (maksimal 3.3V), gunakan rangkaian pembagi tegangan dengan resistor 10kΩ dan 20kΩ serta tambahkan dioda Zener 3.3V secara paralel sebagai pengaman lonjakan tegangan. Pastikan jalur GND antara sumber dan ESP32 terhubung bersama.',
+            respondedAt: '14 Mar 2026, 10:15 WIB'
         }
     ]);
 
@@ -49,8 +55,8 @@ export default function LayananSaya() {
     const [formData, setFormData] = useState({
         tipe: 'Konsultasi IoT & ESP32',
         deskripsi: '',
-        whatsapp: '081234567890',
-        email: 'nadia@technova.id'
+        whatsapp: authUser?.no_whatsapp || '',
+        email: authUser?.email || ''
     });
 
     React.useEffect(() => {
@@ -105,8 +111,9 @@ export default function LayananSaya() {
                 subtitle: `Diajukan hari ini · ${new Date().toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' })}`,
                 status: 'Menunggu balasan',
                 statusType: 'pending',
-                actionText: 'Balasan akan dikirim melalui email',
-                detail: formData.deskripsi
+                detail: formData.deskripsi,
+                adminResponse: null,
+                respondedAt: null
             };
 
             setRequests([newReq, ...requests]);
@@ -122,8 +129,9 @@ export default function LayananSaya() {
                 subtitle: `Diajukan hari ini · ${new Date().toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' })}`,
                 status: 'Menunggu balasan',
                 statusType: 'pending',
-                actionText: 'Balasan akan dikirim melalui email',
-                detail: formData.deskripsi
+                detail: formData.deskripsi,
+                adminResponse: null,
+                respondedAt: null
             };
             setRequests([newReq, ...requests]);
             setModalOpen(false);
@@ -264,14 +272,32 @@ export default function LayananSaya() {
                                 &times;
                             </button>
                         </div>
-                        <div className="py-4 space-y-3">
+                        <div className="py-4 space-y-4">
                             <div>
-                                <span className="text-xs font-bold text-slate-500 block mb-1">Catatan Kebutuhan</span>
+                                <span className="text-xs font-bold text-slate-500 block mb-1">Catatan Kebutuhan Anda</span>
                                 <p className="text-xs text-slate-800 leading-relaxed bg-slate-50 p-3.5 rounded-xl border border-slate-100 font-medium">
                                     {selectedRequest.detail}
                                 </p>
                             </div>
-                            <div className="flex items-center justify-between text-xs pt-2">
+
+                            <div>
+                                <div className="flex items-center justify-between mb-1.5">
+                                    <span className="text-xs font-bold text-slate-700">Pesan Balasan Admin</span>
+                                    {selectedRequest.respondedAt && (
+                                        <span className="text-[11px] text-slate-400">
+                                            Dibalas {selectedRequest.respondedAt}
+                                        </span>
+                                    )}
+                                </div>
+                                <textarea
+                                    readOnly
+                                    rows={4}
+                                    value={selectedRequest.adminResponse || 'Belum ada balasan dari admin.'}
+                                    className="w-full text-xs text-slate-800 leading-relaxed bg-[#F4F8FC] p-3.5 rounded-xl border border-[#CFE0EE] font-medium resize-none focus:outline-none"
+                                />
+                            </div>
+
+                            <div className="flex items-center justify-between text-xs pt-1">
                                 <span className="text-slate-500">Status Permintaan:</span>
                                 <span className={`font-bold px-3 py-1 rounded-full text-xs ${
                                     selectedRequest.statusType === 'success'
@@ -353,8 +379,8 @@ export default function LayananSaya() {
                                 </div>
                             </div>
 
-                            {/* Right Status Badge & Optional Action Note */}
-                            <div className="flex items-center gap-4 sm:justify-end">
+                            {/* Right Status Badge & Baca Pesan Button */}
+                            <div className="flex items-center gap-3 sm:justify-end">
                                 {/* Status Pill Badge */}
                                 <span className={`text-[11px] font-bold px-3 py-1 rounded-full shrink-0 ${
                                     item.statusType === 'success'
@@ -364,17 +390,27 @@ export default function LayananSaya() {
                                     {item.status}
                                 </span>
 
-                                {/* Optional Action Link text */}
-                                {item.actionText && (
-                                    <span 
+                                {/* Baca Pesan Button */}
+                                {item.statusType === 'success' && item.adminResponse ? (
+                                    <button
+                                        type="button"
                                         onClick={(e) => {
                                             e.stopPropagation();
-                                            showToast(`Informasi: ${item.actionText}`);
+                                            setSelectedRequest(item);
                                         }}
-                                        className="text-xs font-medium text-cyan-600 hover:text-cyan-700 hover:underline cursor-pointer hidden md:inline-block shrink-0"
+                                        className="px-3.5 py-1.5 rounded-xl text-xs font-bold bg-[#00F0FF] hover:bg-cyan-300 text-[#061426] transition shadow-xs cursor-pointer shrink-0 active:scale-95"
                                     >
-                                        {item.actionText}
-                                    </span>
+                                        Baca pesan
+                                    </button>
+                                ) : (
+                                    <button
+                                        type="button"
+                                        disabled
+                                        onClick={(e) => e.stopPropagation()}
+                                        className="px-3.5 py-1.5 rounded-xl text-xs font-semibold bg-slate-100 text-slate-400 border border-slate-200 cursor-not-allowed shrink-0"
+                                    >
+                                        Baca pesan
+                                    </button>
                                 )}
                             </div>
                         </div>
