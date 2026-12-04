@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Head, Link, router, usePage } from '@inertiajs/react';
 import Navbar from '@/Components/Navbar';
 import Footer from '@/Components/Footer';
@@ -7,12 +7,14 @@ export default function Qris({ product = null, midtrans = {} }) {
     const { auth } = usePage().props;
     const authUser = auth?.user;
 
-    const [loading, setLoading] = useState(false);
+    const [loading, setLoading] = useState(true);
     const [checkingStatus, setCheckingStatus] = useState(false);
     const [orderData, setOrderData] = useState(null);
     const [errorMessage, setErrorMessage] = useState('');
     const [statusMessage, setStatusMessage] = useState('');
     const [snapReady, setSnapReady] = useState(false);
+    const [embedded, setEmbedded] = useState(false);
+    const initializedRef = useRef(false);
 
     const itemTitle = product?.nama_produk || 'ESP32 untuk IoT';
     const itemCategory = product?.kategori?.nama_kategori || 'Kursus';
@@ -22,31 +24,6 @@ export default function Qris({ product = null, midtrans = {} }) {
     const buyerName = authUser?.name || 'Peserta TECHNOVA';
     const buyerEmail = authUser?.email || 'peserta@technova.id';
     const backHref = product?.id ? `/kursus/${product.id}` : '/kursus';
-
-    // Load Midtrans Snap.js dynamically when client_key is available
-    useEffect(() => {
-        if (!midtrans?.client_key || !midtrans?.snap_js_url) {
-            return;
-        }
-        if (window.snap) {
-            setSnapReady(true);
-            return;
-        }
-
-        const existingScript = document.querySelector('script[data-midtrans-snap="true"]');
-        if (existingScript) {
-            existingScript.addEventListener('load', () => setSnapReady(true));
-            return;
-        }
-
-        const script = document.createElement('script');
-        script.src = midtrans.snap_js_url;
-        script.setAttribute('data-client-key', midtrans.client_key);
-        script.setAttribute('data-midtrans-snap', 'true');
-        script.async = true;
-        script.onload = () => setSnapReady(true);
-        document.body.appendChild(script);
-    }, [midtrans?.client_key, midtrans?.snap_js_url]);
 
     const getCsrfToken = () =>
         document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
@@ -82,7 +59,38 @@ export default function Qris({ product = null, midtrans = {} }) {
         }
     };
 
-    const handlePayWithMidtrans = async () => {
+    // Load Midtrans Snap.js dynamically when client_key is available
+    useEffect(() => {
+        if (!midtrans?.client_key || !midtrans?.snap_js_url) {
+            setLoading(false);
+            return;
+        }
+        if (window.snap) {
+            setSnapReady(true);
+            return;
+        }
+
+        const existingScript = document.querySelector('script[data-midtrans-snap="true"]');
+        if (existingScript) {
+            existingScript.addEventListener('load', () => setSnapReady(true));
+            return;
+        }
+
+        const script = document.createElement('script');
+        script.src = midtrans.snap_js_url;
+        script.setAttribute('data-client-key', midtrans.client_key);
+        script.setAttribute('data-midtrans-snap', 'true');
+        script.async = true;
+        script.onload = () => setSnapReady(true);
+        script.onerror = () => {
+            setLoading(false);
+            setErrorMessage('Gagal memuat skrip Midtrans Snap.');
+        };
+        document.body.appendChild(script);
+    }, [midtrans?.client_key, midtrans?.snap_js_url]);
+
+    // Automatically create checkout & embed payment methods directly on page load
+    const startCheckoutAndEmbed = async () => {
         if (!authUser) {
             router.visit('/login');
             return;
@@ -110,6 +118,7 @@ export default function Qris({ product = null, midtrans = {} }) {
 
             if (!res.ok) {
                 setErrorMessage(json?.message || 'Gagal memproses checkout Midtrans.');
+                setLoading(false);
                 return;
             }
 
@@ -123,32 +132,49 @@ export default function Qris({ product = null, midtrans = {} }) {
             setOrderData(data);
 
             if (window.snap && data?.snap_token) {
-                window.snap.pay(data.snap_token, {
-                    onSuccess: () => {
-                        syncAndCheckStatus(data.order_id);
-                    },
-                    onPending: () => {
-                        setStatusMessage(`Menunggu pembayaran untuk Order #${data.order_id}.`);
-                    },
-                    onError: () => {
-                        setErrorMessage('Pembayaran gagal atau dibatalkan pada jendela Midtrans.');
-                    },
-                    onClose: () => {
-                        setStatusMessage(`Jendela pembayaran ditutup. Anda dapat melanjutkan pembayaran atau cek status Order #${data.order_id}.`);
-                    },
-                });
-            } else if (data?.redirect_url) {
-                window.open(data.redirect_url, '_blank', 'noopener,noreferrer');
-                setStatusMessage(`Halaman pembayaran Midtrans dibuka untuk Order #${data.order_id}.`);
+                const container = document.getElementById('snap-container');
+                if (container && typeof window.snap.embed === 'function') {
+                    container.innerHTML = '';
+                    setEmbedded(true);
+                    setLoading(false);
+                    window.snap.embed(data.snap_token, {
+                        embedId: 'snap-container',
+                        onSuccess: () => {
+                            syncAndCheckStatus(data.order_id);
+                        },
+                        onPending: () => {
+                            setStatusMessage(`Menunggu pembayaran untuk Order #${data.order_id}.`);
+                        },
+                        onError: () => {
+                            setErrorMessage('Pembayaran gagal atau dibatalkan.');
+                        },
+                        onClose: () => {
+                            setStatusMessage(`Silakan selesaikan pembayaran atau cek status Order #${data.order_id}.`);
+                        },
+                    });
+                } else {
+                    setLoading(false);
+                    window.snap.pay(data.snap_token, {
+                        onSuccess: () => syncAndCheckStatus(data.order_id),
+                        onPending: () => setStatusMessage(`Menunggu pembayaran untuk Order #${data.order_id}.`),
+                        onError: () => setErrorMessage('Pembayaran gagal atau dibatalkan.'),
+                    });
+                }
             } else {
+                setLoading(false);
                 setErrorMessage('Token Midtrans belum tersedia. Pastikan MIDTRANS_CLIENT_KEY dan MIDTRANS_SERVER_KEY sudah diisi di .env.');
             }
         } catch {
-            setErrorMessage('Tidak dapat terhubung ke server pembayaran Midtrans.');
-        } finally {
             setLoading(false);
+            setErrorMessage('Tidak dapat terhubung ke server pembayaran Midtrans.');
         }
     };
+
+    useEffect(() => {
+        if (!snapReady || initializedRef.current) return;
+        initializedRef.current = true;
+        startCheckoutAndEmbed();
+    }, [snapReady]);
 
     return (
         <div className="min-h-screen flex flex-col bg-[#F4F8FC] text-[#0A1D33] font-sans">
@@ -162,9 +188,9 @@ export default function Qris({ product = null, midtrans = {} }) {
                         <p className="text-[11px] text-[#8FA8C2]">
                             <Link href="/kursus" className="hover:text-white">Kursus</Link> / {itemTitle} / Pembayaran
                         </p>
-                        <h1 className="text-3xl font-bold text-white">Pembayaran via Midtrans</h1>
+                        <h1 className="text-3xl font-bold text-white">Pilih Metode Pembayaran</h1>
                         <p className="text-sm text-[#AFC4D8]">
-                            Selesaikan pembayaran menggunakan QRIS, GoPay, Virtual Account, atau Transfer Bank melalui Midtrans Snap.
+                            Pilih QRIS, GoPay, Virtual Account, atau metode lainnya untuk menyelesaikan pembayaran.
                         </p>
                     </div>
 
@@ -187,7 +213,7 @@ export default function Qris({ product = null, midtrans = {} }) {
                         <p className="font-bold">Konfigurasi Midtrans Sandbox Belum Diisi</p>
                         <p className="mt-0.5 text-amber-800">
                             Tambahkan <code className="font-mono font-semibold">MIDTRANS_CLIENT_KEY</code> dan{' '}
-                            <code className="font-mono font-semibold">MIDTRANS_SERVER_KEY</code> pada file <code className="font-mono">.env</code> agar popup Midtrans Snap aktif.
+                            <code className="font-mono font-semibold">MIDTRANS_SERVER_KEY</code> pada file <code className="font-mono">.env</code> agar metode pembayaran Midtrans tampil.
                         </p>
                     </div>
                 )}
@@ -205,101 +231,49 @@ export default function Qris({ product = null, midtrans = {} }) {
                 )}
 
                 <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-                    {/* Left: Midtrans Card & Guide */}
-                    <div className="lg:col-span-8 space-y-6">
-                        <div className="bg-white border border-[#CFE0EE] rounded-2xl p-6 space-y-6">
+                    {/* Left: Embedded Midtrans Payment Methods */}
+                    <div className="lg:col-span-8 space-y-4">
+                        <div className="bg-white border border-[#CFE0EE] rounded-2xl p-6 space-y-4">
                             <div className="flex items-center justify-between">
-                                <h2 className="text-lg font-bold text-[#0A1D33]">Gateway Pembayaran Midtrans</h2>
+                                <h2 className="text-lg font-bold text-[#0A1D33]">Metode Pembayaran Midtrans</h2>
                                 <span className="bg-[#E0F7FA] text-[#00838F] text-[11px] font-bold px-3 py-1 rounded-full">
-                                    {orderData ? `Order #${orderData.order_id}` : 'Siap Dibayar'}
+                                    {orderData ? `Order #${orderData.order_id}` : 'Memuat...'}
                                 </span>
                             </div>
 
-                            <div className="grid grid-cols-1 sm:grid-cols-12 gap-6 items-center">
-                                <div className="sm:col-span-5 bg-[#071A2F] text-white rounded-xl p-6 text-center space-y-2.5">
-                                    <div className="w-12 h-12 mx-auto rounded-xl bg-[#3AE7DF]/15 border border-[#3AE7DF]/40 flex items-center justify-center text-[#3AE7DF] font-black text-sm">
-                                        SNAP
-                                    </div>
-                                    <p className="text-sm font-bold text-white">Midtrans Payment</p>
-                                    <p className="text-[11px] text-[#AFC4D8]">
-                                        Mendukung QRIS, GoPay, ShopeePay, BCA/BRI/BNI/Mandiri Virtual Account.
+                            {loading && (
+                                <div className="py-12 text-center space-y-3">
+                                    <div className="w-8 h-8 border-4 border-[#3AE7DF] border-t-transparent rounded-full animate-spin mx-auto"></div>
+                                    <p className="text-xs text-[#5A6B7F] font-medium">
+                                        Menyiapkan metode pembayaran Midtrans...
                                     </p>
-                                    {snapReady && (
-                                        <span className="inline-block text-[10px] font-bold text-emerald-300 bg-emerald-500/15 px-2.5 py-0.5 rounded-full">
-                                            Snap Terhubung
-                                        </span>
-                                    )}
                                 </div>
+                            )}
 
-                                <div className="sm:col-span-7 space-y-4">
-                                    <div>
-                                        <p className="text-xs text-[#5A6B7F]">Total yang harus dibayar</p>
-                                        <p className="text-3xl font-bold text-[#0A1D33] mt-0.5">{formattedPrice}</p>
-                                        <p className="text-[11px] text-[#5A6B7F]">Sudah termasuk biaya administrasi Rp0.</p>
-                                    </div>
-                                    <div className="border-t border-[#CFE0EE] pt-3">
-                                        <p className="text-xs font-bold text-[#0A1D33]">Akses otomatis terbuka setelah pembayaran lunas</p>
-                                        <p className="text-[11px] text-[#5A6B7F] mt-0.5">
-                                            Klik tombol di bawah untuk membuka jendela pembayaran Midtrans Snap.
-                                        </p>
-                                    </div>
-                                </div>
-                            </div>
+                            {/* Embedded Midtrans Snap Container */}
+                            <div
+                                id="snap-container"
+                                className={`w-full flex justify-center ${embedded ? 'min-h-[480px]' : ''}`}
+                            />
 
-                            <div className="space-y-3 text-center">
-                                <button
-                                    type="button"
-                                    disabled={loading}
-                                    onClick={handlePayWithMidtrans}
-                                    className="w-full h-11 bg-[#3AE7DF] hover:bg-cyan-300 disabled:opacity-60 text-[#0B1F3A] text-xs font-bold rounded-lg transition cursor-pointer"
+                            <div className="flex flex-col sm:flex-row items-center justify-between gap-3 pt-2 border-t border-slate-100">
+                                <Link
+                                    href={backHref}
+                                    className="text-xs font-bold text-[#0D7377] hover:underline"
                                 >
-                                    {loading ? 'Menghubungkan ke Midtrans...' : 'Bayar Sekarang dengan Midtrans'}
-                                </button>
+                                    &larr; Kembali ke detail kursus
+                                </Link>
 
                                 {orderData?.order_id && (
                                     <button
                                         type="button"
                                         disabled={checkingStatus}
                                         onClick={() => syncAndCheckStatus(orderData.order_id)}
-                                        className="w-full h-10 bg-white border border-[#CFE0EE] hover:bg-slate-50 text-[#0A1D33] text-xs font-bold rounded-lg transition cursor-pointer"
+                                        className="px-4 py-2 bg-[#3AE7DF] hover:bg-cyan-300 text-[#0B1F3A] text-xs font-bold rounded-lg transition cursor-pointer"
                                     >
-                                        {checkingStatus ? 'Memeriksa Status...' : `Cek Status Pembayaran (#${orderData.order_id})`}
+                                        {checkingStatus ? 'Memeriksa Status...' : 'Cek Status Pembayaran'}
                                     </button>
                                 )}
-
-                                <Link
-                                    href={backHref}
-                                    className="inline-block text-xs font-bold text-[#0D7377] hover:underline pt-1"
-                                >
-                                    &larr; Kembali ke detail kursus
-                                </Link>
-                            </div>
-                        </div>
-
-                        <div className="bg-white border border-[#CFE0EE] rounded-2xl p-6 space-y-4">
-                            <h2 className="text-base font-bold text-[#0A1D33]">Cara membayar</h2>
-                            <div className="space-y-3 text-xs">
-                                <div className="flex items-start gap-3">
-                                    <span className="w-6 h-6 rounded-full bg-[#E6F8F6] text-[#0D7377] font-bold flex items-center justify-center shrink-0">1</span>
-                                    <div>
-                                        <p className="font-bold text-[#0A1D33]">Klik Bayar Sekarang dengan Midtrans</p>
-                                        <p className="text-[#5A6B7F]">Sistem akan membuat pesanan dan membuka pop-up pembayaran Midtrans Snap.</p>
-                                    </div>
-                                </div>
-                                <div className="flex items-start gap-3">
-                                    <span className="w-6 h-6 rounded-full bg-[#E6F8F6] text-[#0D7377] font-bold flex items-center justify-center shrink-0">2</span>
-                                    <div>
-                                        <p className="font-bold text-[#0A1D33]">Pilih metode bayar dan selesaikan transaksi</p>
-                                        <p className="text-[#5A6B7F]">Pilih QRIS, e-wallet, atau Virtual Account senilai {formattedPrice}.</p>
-                                    </div>
-                                </div>
-                                <div className="flex items-start gap-3">
-                                    <span className="w-6 h-6 rounded-full bg-[#E6F8F6] text-[#0D7377] font-bold flex items-center justify-center shrink-0">3</span>
-                                    <div>
-                                        <p className="font-bold text-[#0A1D33]">Akses terbuka otomatis</p>
-                                        <p className="text-[#5A6B7F]">Setelah pembayaran terverifikasi, Anda akan diarahkan ke halaman bukti pembayaran.</p>
-                                    </div>
-                                </div>
                             </div>
                         </div>
                     </div>
@@ -309,7 +283,7 @@ export default function Qris({ product = null, midtrans = {} }) {
                         <div className="bg-white border border-[#CFE0EE] rounded-2xl p-6 space-y-4">
                             <h2 className="text-lg font-bold text-[#0A1D33]">Pesanan Anda</h2>
                             <p className="text-xs font-bold text-[#0D7377]">
-                                {orderData?.order_id ? `#${orderData.order_id}` : 'Menunggu Checkout'}
+                                {orderData?.order_id ? `#${orderData.order_id}` : 'Memproses Order...'}
                             </p>
 
                             <div className="flex items-center gap-3 pb-4 border-b border-[#CFE0EE]">
