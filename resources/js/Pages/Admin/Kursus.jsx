@@ -7,6 +7,7 @@ export default function Kursus() {
     const [levelFilter, setLevelFilter] = useState('Semua tingkat');
     const [isAddModalOpen, setIsAddModalOpen] = useState(false);
     const [editItem, setEditItem] = useState(null);
+    const [imagePreview, setImagePreview] = useState(null);
     const [toastMessage, setToastMessage] = useState('');
 
     const initialCourses = [
@@ -61,6 +62,8 @@ export default function Kursus() {
                             nama: c.nama_produk,
                             tingkat: c.level || 'Pemula',
                             harga: typeof c.harga === 'number' ? `Rp ${Number(c.harga).toLocaleString('id-ID')}` : (c.harga || 'Rp 0'),
+                            deskripsi: c.deskripsi || '',
+                            gambar: c.thumbnail_url || '',
                         }))
                     );
                 }
@@ -86,23 +89,39 @@ export default function Kursus() {
         }
     };
 
+    const handleImageChange = (e) => {
+        const file = e.target.files?.[0];
+        if (file) {
+            setImagePreview(URL.createObjectURL(file));
+        }
+    };
+
     const handleCreateCourse = (e) => {
         e.preventDefault();
         const formData = new FormData(e.target);
+        const file = formData.get('gambar_file');
+        const gambarUrl = file && file.size > 0 ? URL.createObjectURL(file) : (formData.get('gambar_url') || '');
         const newCourse = {
             id: courses.length + 1,
             nama: formData.get('nama') || 'Kursus Baru',
             tingkat: formData.get('tingkat') || 'Pemula',
             harga: formData.get('harga') || 'Rp 149.000',
+            deskripsi: formData.get('deskripsi') || '',
+            gambar: gambarUrl,
         };
         setCourses([newCourse, ...courses]);
         setIsAddModalOpen(false);
+        setImagePreview(null);
         showToast(`Kursus "${newCourse.nama}" berhasil ditambahkan!`);
     };
 
     const handleUpdateCourse = (e) => {
         e.preventDefault();
         const formData = new FormData(e.target);
+        const file = formData.get('gambar_file');
+        const gambarUrl = file && file.size > 0
+            ? URL.createObjectURL(file)
+            : (formData.get('gambar_url') || editItem.gambar || '');
         setCourses(
             courses.map((c) =>
                 c.id === editItem.id
@@ -111,11 +130,14 @@ export default function Kursus() {
                           nama: formData.get('nama'),
                           tingkat: formData.get('tingkat'),
                           harga: formData.get('harga'),
+                          deskripsi: formData.get('deskripsi') || '',
+                          gambar: gambarUrl,
                       }
                     : c
             )
         );
         setEditItem(null);
+        setImagePreview(null);
         showToast('Kursus berhasil diperbarui!');
     };
 
@@ -365,6 +387,38 @@ export default function Kursus() {
                                 </div>
                             </div>
 
+                            <div>
+                                <label className="block text-xs font-bold text-slate-700 mb-1">
+                                    Deskripsi
+                                </label>
+                                <textarea
+                                    name="deskripsi"
+                                    rows="3"
+                                    placeholder="Jelaskan materi dan tujuan pembelajaran kursus ini..."
+                                    className="w-full px-3 py-2 text-xs border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-cyan-400 resize-none"
+                                />
+                            </div>
+
+                            <div>
+                                <label className="block text-xs font-bold text-slate-700 mb-1">
+                                    Gambar Kursus
+                                </label>
+                                <input
+                                    type="file"
+                                    name="gambar_file"
+                                    accept="image/*"
+                                    onChange={handleImageChange}
+                                    className="w-full text-xs text-slate-600 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-slate-100 file:text-slate-700 hover:file:bg-slate-200 cursor-pointer"
+                                />
+                                {imagePreview && (
+                                    <img
+                                        src={imagePreview}
+                                        alt="Pratinjau gambar"
+                                        className="mt-2 h-24 w-40 object-cover rounded-xl border border-slate-200"
+                                    />
+                                )}
+                            </div>
+
                             <div className="flex justify-end gap-2 pt-2">
                                 <button
                                     type="button"
@@ -442,6 +496,39 @@ export default function Kursus() {
                                         className="w-full px-3 py-2 text-xs border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-cyan-400"
                                     />
                                 </div>
+                            </div>
+
+                            <div>
+                                <label className="block text-xs font-bold text-slate-700 mb-1">
+                                    Deskripsi
+                                </label>
+                                <textarea
+                                    name="deskripsi"
+                                    rows="3"
+                                    defaultValue={editItem.deskripsi || ''}
+                                    placeholder="Jelaskan materi dan tujuan pembelajaran kursus ini..."
+                                    className="w-full px-3 py-2 text-xs border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-cyan-400 resize-none"
+                                />
+                            </div>
+
+                            <div>
+                                <label className="block text-xs font-bold text-slate-700 mb-1">
+                                    Gambar Kursus
+                                </label>
+                                <input
+                                    type="file"
+                                    name="gambar_file"
+                                    accept="image/*"
+                                    onChange={handleImageChange}
+                                    className="w-full text-xs text-slate-600 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-slate-100 file:text-slate-700 hover:file:bg-slate-200 cursor-pointer"
+                                />
+                                {(imagePreview || editItem.gambar) && (
+                                    <img
+                                        src={imagePreview || editItem.gambar}
+                                        alt="Pratinjau gambar"
+                                        className="mt-2 h-24 w-40 object-cover rounded-xl border border-slate-200"
+                                    />
+                                )}
                             </div>
 
                             <div className="flex justify-end gap-2 pt-2">

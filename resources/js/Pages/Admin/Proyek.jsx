@@ -7,7 +7,9 @@ export default function Proyek({ title = 'Pengelolaan proyek', activeMenu = 'pro
     const [levelFilter, setLevelFilter] = useState('Semua tingkat');
     const [isAddModalOpen, setIsAddModalOpen] = useState(false);
     const [editItem, setEditItem] = useState(null);
+    const [imagePreview, setImagePreview] = useState(null);
     const [toastMessage, setToastMessage] = useState('');
+    const itemLabel = activeMenu === 'produk-digital' ? 'Produk Digital' : 'Proyek';
 
     const initialProjects = [
         {
@@ -62,6 +64,8 @@ export default function Proyek({ title = 'Pengelolaan proyek', activeMenu = 'pro
                                 nama: p.nama_produk,
                                 tingkat: p.level || 'Belum ditetapkan',
                                 harga: `Rp ${Number(p.harga || 0).toLocaleString('id-ID')}`,
+                                deskripsi: p.deskripsi || '',
+                                gambar: p.thumbnail_url || '',
                             }))
                         );
                     }
@@ -78,6 +82,8 @@ export default function Proyek({ title = 'Pengelolaan proyek', activeMenu = 'pro
                                 nama: p.judul_proyek,
                                 tingkat: p.kategori || 'Belum ditetapkan',
                                 harga: 'Belum ditetapkan',
+                                deskripsi: p.deskripsi || '',
+                                gambar: p.file_url || '',
                             }))
                         );
                     }
@@ -105,23 +111,37 @@ export default function Proyek({ title = 'Pengelolaan proyek', activeMenu = 'pro
         }
     };
 
+    const handleImageChange = (e) => {
+        const file = e.target.files?.[0];
+        if (file) {
+            setImagePreview(URL.createObjectURL(file));
+        }
+    };
+
     const handleCreateProject = (e) => {
         e.preventDefault();
         const formData = new FormData(e.target);
+        const file = formData.get('gambar_file');
+        const gambarUrl = file && file.size > 0 ? URL.createObjectURL(file) : '';
         const newProject = {
             id: projects.length + 1,
-            nama: formData.get('nama') || 'Proyek Baru',
+            nama: formData.get('nama') || `${itemLabel} Baru`,
             tingkat: formData.get('tingkat') || 'Belum ditetapkan',
             harga: formData.get('harga') || 'Belum ditetapkan',
+            deskripsi: formData.get('deskripsi') || '',
+            gambar: gambarUrl,
         };
         setProjects([newProject, ...projects]);
         setIsAddModalOpen(false);
-        showToast(`Proyek "${newProject.nama}" berhasil ditambahkan!`);
+        setImagePreview(null);
+        showToast(`${itemLabel} "${newProject.nama}" berhasil ditambahkan!`);
     };
 
     const handleUpdateProject = (e) => {
         e.preventDefault();
         const formData = new FormData(e.target);
+        const file = formData.get('gambar_file');
+        const gambarUrl = file && file.size > 0 ? URL.createObjectURL(file) : (editItem.gambar || '');
         setProjects(
             projects.map((p) =>
                 p.id === editItem.id
@@ -130,12 +150,15 @@ export default function Proyek({ title = 'Pengelolaan proyek', activeMenu = 'pro
                           nama: formData.get('nama'),
                           tingkat: formData.get('tingkat'),
                           harga: formData.get('harga'),
+                          deskripsi: formData.get('deskripsi') || '',
+                          gambar: gambarUrl,
                       }
                     : p
             )
         );
         setEditItem(null);
-        showToast('Proyek berhasil diperbarui!');
+        setImagePreview(null);
+        showToast(`${itemLabel} berhasil diperbarui!`);
     };
 
     return (
@@ -327,7 +350,7 @@ export default function Proyek({ title = 'Pengelolaan proyek', activeMenu = 'pro
                     <div className="bg-white rounded-2xl w-full max-w-lg shadow-2xl border border-slate-200 overflow-hidden">
                         <div className="px-6 py-4 border-b border-slate-100 flex items-center justify-between">
                             <h3 className="text-base font-bold text-slate-900">
-                                Tambah Proyek Baru
+                                Tambah {itemLabel} Baru
                             </h3>
                             <button
                                 onClick={() => setIsAddModalOpen(false)}
@@ -342,7 +365,7 @@ export default function Proyek({ title = 'Pengelolaan proyek', activeMenu = 'pro
                         <form onSubmit={handleCreateProject} className="p-6 space-y-4">
                             <div>
                                 <label className="block text-xs font-bold text-slate-700 mb-1">
-                                    Nama Proyek
+                                    Nama {itemLabel}
                                 </label>
                                 <input
                                     name="nama"
@@ -375,6 +398,38 @@ export default function Proyek({ title = 'Pengelolaan proyek', activeMenu = 'pro
                                 </div>
                             </div>
 
+                            <div>
+                                <label className="block text-xs font-bold text-slate-700 mb-1">
+                                    Deskripsi
+                                </label>
+                                <textarea
+                                    name="deskripsi"
+                                    rows="3"
+                                    placeholder={`Jelaskan rincian ${itemLabel.toLowerCase()} ini...`}
+                                    className="w-full px-3 py-2 text-xs border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-cyan-400 resize-none"
+                                />
+                            </div>
+
+                            <div>
+                                <label className="block text-xs font-bold text-slate-700 mb-1">
+                                    Gambar {itemLabel}
+                                </label>
+                                <input
+                                    type="file"
+                                    name="gambar_file"
+                                    accept="image/*"
+                                    onChange={handleImageChange}
+                                    className="w-full text-xs text-slate-600 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-slate-100 file:text-slate-700 hover:file:bg-slate-200 cursor-pointer"
+                                />
+                                {imagePreview && (
+                                    <img
+                                        src={imagePreview}
+                                        alt="Pratinjau gambar"
+                                        className="mt-2 h-24 w-40 object-cover rounded-xl border border-slate-200"
+                                    />
+                                )}
+                            </div>
+
                             <div className="flex justify-end gap-2 pt-2">
                                 <button
                                     type="button"
@@ -387,7 +442,7 @@ export default function Proyek({ title = 'Pengelolaan proyek', activeMenu = 'pro
                                     type="submit"
                                     className="px-4 py-2 text-xs font-bold text-[#061426] bg-[#00F0FF] hover:bg-cyan-300 rounded-xl shadow-xs"
                                 >
-                                    Simpan Proyek
+                                    Simpan {itemLabel}
                                 </button>
                             </div>
                         </form>
@@ -401,7 +456,7 @@ export default function Proyek({ title = 'Pengelolaan proyek', activeMenu = 'pro
                     <div className="bg-white rounded-2xl w-full max-w-lg shadow-2xl border border-slate-200 overflow-hidden">
                         <div className="px-6 py-4 border-b border-slate-100 flex items-center justify-between">
                             <h3 className="text-base font-bold text-slate-900">
-                                Edit Proyek
+                                Edit {itemLabel}
                             </h3>
                             <button
                                 onClick={() => setEditItem(null)}
@@ -416,7 +471,7 @@ export default function Proyek({ title = 'Pengelolaan proyek', activeMenu = 'pro
                         <form onSubmit={handleUpdateProject} className="p-6 space-y-4">
                             <div>
                                 <label className="block text-xs font-bold text-slate-700 mb-1">
-                                    Nama Proyek
+                                    Nama {itemLabel}
                                 </label>
                                 <input
                                     name="nama"
@@ -447,6 +502,39 @@ export default function Proyek({ title = 'Pengelolaan proyek', activeMenu = 'pro
                                         className="w-full px-3 py-2 text-xs border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-cyan-400"
                                     />
                                 </div>
+                            </div>
+
+                            <div>
+                                <label className="block text-xs font-bold text-slate-700 mb-1">
+                                    Deskripsi
+                                </label>
+                                <textarea
+                                    name="deskripsi"
+                                    rows="3"
+                                    defaultValue={editItem.deskripsi || ''}
+                                    placeholder={`Jelaskan rincian ${itemLabel.toLowerCase()} ini...`}
+                                    className="w-full px-3 py-2 text-xs border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-cyan-400 resize-none"
+                                />
+                            </div>
+
+                            <div>
+                                <label className="block text-xs font-bold text-slate-700 mb-1">
+                                    Gambar {itemLabel}
+                                </label>
+                                <input
+                                    type="file"
+                                    name="gambar_file"
+                                    accept="image/*"
+                                    onChange={handleImageChange}
+                                    className="w-full text-xs text-slate-600 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-slate-100 file:text-slate-700 hover:file:bg-slate-200 cursor-pointer"
+                                />
+                                {(imagePreview || editItem.gambar) && (
+                                    <img
+                                        src={imagePreview || editItem.gambar}
+                                        alt="Pratinjau gambar"
+                                        className="mt-2 h-24 w-40 object-cover rounded-xl border border-slate-200"
+                                    />
+                                )}
                             </div>
 
                             <div className="flex justify-end gap-2 pt-2">
