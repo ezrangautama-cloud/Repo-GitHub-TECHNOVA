@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\AksesProduk;
 use App\Models\DetailTransaksi;
 use App\Models\Transaksi;
+use App\Notifications\PembayaranBerhasilNotification;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
@@ -193,7 +194,7 @@ class MidtransService
             throw new RuntimeException('Invalid Midtrans notification signature.');
         }
 
-        $transaksi = Transaksi::with(['detailTransaksis.produk'])
+        $transaksi = Transaksi::with(['user', 'detailTransaksis.produk'])
             ->where('order_id', $orderId)
             ->first();
 
@@ -207,36 +208,13 @@ class MidtransService
         $paymentType = isset($payload['payment_type']) ? (string) $payload['payment_type'] : null;
 
         $newStatus = $this->mapTransactionStatus($transactionStatus, $fraudStatus);
+        $wasAlreadyPaid = $transaksi->status_pembayaran === 'success';
 
-        DB::transaction(function () use ($transaksi, $newStatus, $paymentType, $payload): void {
-            $updateData = [
-                'status_pembayaran' => $newStatus,
-                'payload_midtrans' => $payload,
-            ];
+        $this->applyTransactionUpdate($transaksi, $newStatus, $paymentType, $payload);
 
-            if ($paymentType !== null) {
-                $updateData['metode_pembayaran'] = $paymentType;
-            }
-
-            if ($newStatus === 'success') {
-                $updateData['paid_at'] = now();
-
-                // Auto-unlock akses konten untuk setiap produk dalam detail transaksi
-                foreach ($transaksi->detailTransaksis as $detail) {
-                    AksesProduk::updateOrCreate(
-                        [
-                            'id_user' => $transaksi->id_user,
-                            'id_produk' => $detail->id_produk,
-                        ],
-                        [
-                            'status_akses' => 'Unlocked',
-                        ]
-                    );
-                }
-            }
-
-            $transaksi->update($updateData);
-        });
+        if (! $wasAlreadyPaid && $newStatus === 'success') {
+            $this->sendPaymentSuccessNotification($transaksi);
+        }
 
         return $transaksi->fresh(['detailTransaksis.produk']);
     }
@@ -275,38 +253,69 @@ class MidtransService
             $paymentType = isset($statusPayload['payment_type']) ? (string) $statusPayload['payment_type'] : null;
 
             $newStatus = $this->mapTransactionStatus($transactionStatus, $fraudStatus);
+            $wasAlreadyPaid = $transaksi->status_pembayaran === 'success';
 
-            DB::transaction(function () use ($transaksi, $newStatus, $paymentType, $statusPayload): void {
-                $updateData = [
-                    'status_pembayaran' => $newStatus,
-                    'payload_midtrans' => $statusPayload,
-                ];
+            $this->applyTransactionUpdate($transaksi, $newStatus, $paymentType, $statusPayload);
 
-                if ($paymentType !== null) {
-                    $updateData['metode_pembayaran'] = $paymentType;
-                }
-
-                if ($newStatus === 'success') {
-                    $updateData['paid_at'] = $transaksi->paid_at ?? now();
-
-                    $transaksi->loadMissing('detailTransaksis');
-                    foreach ($transaksi->detailTransaksis as $detail) {
-                        AksesProduk::updateOrCreate(
-                            [
-                                'id_user' => $transaksi->id_user,
-                                'id_produk' => $detail->id_produk,
-                            ],
-                            [
-                                'status_akses' => 'Unlocked',
-                            ]
-                        );
-                    }
-                }
-
-                $transaksi->update($updateData);
-            });
+            if (! $wasAlreadyPaid && $newStatus === 'success') {
+                $this->sendPaymentSuccessNotification($transaksi);
+            }
         }
 
         return $transaksi->fresh(['user:id,name,email,no_whatsapp', 'detailTransaksis.produk.kategori', 'detailTransaksis.produk.materis']);
+    }
+
+    /**
+     * Perbarui status transaksi di database dan buka akses produk bila pembayaran berhasil.
+     *
+     * @param  array<string, mixed>  $payload
+     */
+    private function applyTransactionUpdate(Transaksi $transaksi, string $newStatus, ?string $paymentType, array $payload): void
+    {
+        DB::transaction(function () use ($transaksi, $newStatus, $paymentType, $payload): void {
+            $updateData = [
+                'status_pembayaran' => $newStatus,
+                'payload_midtrans' => $payload,
+            ];
+
+            if ($paymentType !== null) {
+                $updateData['metode_pembayaran'] = $paymentType;
+            }
+
+            if ($newStatus === 'success') {
+                $updateData['paid_at'] = $transaksi->paid_at ?? now();
+
+                $transaksi->loadMissing('detailTransaksis');
+                foreach ($transaksi->detailTransaksis as $detail) {
+                    AksesProduk::updateOrCreate(
+                        [
+                            'id_user' => $transaksi->id_user,
+                            'id_produk' => $detail->id_produk,
+                        ],
+                        [
+                            'status_akses' => 'Unlocked',
+                        ]
+                    );
+                }
+            }
+
+            $transaksi->update($updateData);
+        });
+    }
+
+    /**
+     * Kirim notifikasi email & database ke user setelah pembayaran berhasil.
+     */
+    private function sendPaymentSuccessNotification(Transaksi $transaksi): void
+    {
+        try {
+            $transaksi->loadMissing(['user', 'detailTransaksis.produk']);
+            $transaksi->user?->notify(new PembayaranBerhasilNotification($transaksi));
+        } catch (\Throwable $e) {
+            Log::warning('Gagal mengirim notifikasi email pembayaran berhasil', [
+                'order_id' => $transaksi->order_id,
+                'error' => $e->getMessage(),
+            ]);
+        }
     }
 }

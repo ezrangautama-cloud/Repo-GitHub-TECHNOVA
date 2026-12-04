@@ -8,9 +8,11 @@ use App\Models\KategoriProduk;
 use App\Models\Produk;
 use App\Models\Transaksi;
 use App\Models\User;
+use App\Notifications\PembayaranBerhasilNotification;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Config;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Notification;
 use Laravel\Sanctum\Sanctum;
 use Tests\TestCase;
 
@@ -318,5 +320,42 @@ class PaymentTest extends TestCase
 
         $response = $this->getJson('/api/transactions/TRX-PRIVATE-001');
         $response->assertStatus(403);
+    }
+
+    public function test_user_receives_email_notification_once_when_payment_succeeds(): void
+    {
+        Notification::fake();
+        Sanctum::actingAs($this->user);
+
+        $transaksi = Transaksi::create([
+            'order_id' => 'TRX-EMAIL-001',
+            'id_user' => $this->user->id,
+            'total_harga' => 100000,
+            'status_pembayaran' => 'pending',
+            'tanggal_transaksi' => now(),
+        ]);
+
+        DetailTransaksi::create([
+            'id_transaksi' => $transaksi->id,
+            'id_produk' => $this->paidProduct->id,
+            'harga_satuan' => 100000,
+        ]);
+
+        Http::fake([
+            'https://api.sandbox.midtrans.com/v2/TRX-EMAIL-001/status' => Http::response([
+                'transaction_status' => 'settlement',
+                'payment_type' => 'qris',
+            ], 200),
+        ]);
+
+        // First sync: transitions pending -> success -> sends notification
+        $this->getJson('/api/transactions/TRX-EMAIL-001/sync-status')->assertOk();
+
+        Notification::assertSentToTimes($this->user, PembayaranBerhasilNotification::class, 1);
+
+        // Second sync: already success -> does not send duplicate email
+        $this->getJson('/api/transactions/TRX-EMAIL-001/sync-status')->assertOk();
+
+        Notification::assertSentToTimes($this->user, PembayaranBerhasilNotification::class, 1);
     }
 }
