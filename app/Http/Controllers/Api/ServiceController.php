@@ -3,12 +3,20 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Models\PesanLead;
 use App\Models\Produk;
+use App\Notifications\KonsultasiBaruNotification;
+use App\Services\WhatsAppService;
+use App\Support\LevelNormalizer;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
 class ServiceController extends Controller
 {
+    public function __construct(
+        private readonly WhatsAppService $whatsAppService
+    ) {}
+
     /**
      * Tampilkan daftar layanan atau produk berdasarkan kategori.
      */
@@ -46,10 +54,10 @@ class ServiceController extends Controller
 
         // Filter by level
         if ($request->filled('level')) {
-            $query->where('level', 'like', '%' . $request->input('level') . '%');
+            LevelNormalizer::applyFilter($query, (string) $request->input('level'));
         }
 
-        $services = $query->latest()->get();
+        $services = $query->latest()->get()->each(fn (Produk $s) => $s->makeHidden('file_url'));
 
         return response()->json([
             'message' => 'Services retrieved successfully',
@@ -76,14 +84,14 @@ class ServiceController extends Controller
         }
 
         if ($request->filled('level')) {
-            $query->where('level', 'like', '%' . $request->input('level') . '%');
+            $query->where('level', 'like', '%'.$request->input('level').'%');
         }
 
         $courses = $query->latest()->get();
 
         return response()->json([
             'message' => 'Courses retrieved successfully',
-            'data' => $courses
+            'data' => $courses,
         ]);
     }
 
@@ -103,6 +111,8 @@ class ServiceController extends Controller
             return response()->json(['message' => 'Service not found'], 404);
         }
 
+        $service->makeHidden('file_url');
+
         return response()->json([
             'message' => 'Service detail retrieved successfully',
             'data' => $service,
@@ -110,30 +120,57 @@ class ServiceController extends Controller
     }
 
     /**
-     * Simpan pengajuan permintaan layanan baru.
+     * Simpan pengajuan permintaan layanan baru dan kirim notifikasi ke Admin.
      */
     public function requestService(Request $request): JsonResponse
     {
         $validated = $request->validate([
             'tipe' => 'required|string|max:255',
             'deskripsi' => 'required|string',
+            'nama' => 'nullable|string|max:100',
             'email' => 'nullable|email|max:255',
             'whatsapp' => 'nullable|string|max:50',
         ]);
 
-        $requestId = 'REQ-' . strtoupper(substr(uniqid(), -5));
+        $user = $request->user('sanctum') ?? $request->user();
+        $nama = trim((string) ($validated['nama'] ?? '')) !== ''
+            ? trim((string) $validated['nama'])
+            : ($user?->name ?? 'Pengunjung Website');
+        $email = ! empty($validated['email']) ? (string) $validated['email'] : $user?->email;
+        $rawWa = $validated['whatsapp'] ?? $user?->no_whatsapp;
+        $normalizedWa = ! empty($rawWa) ? $this->whatsAppService->normalizePhoneNumber((string) $rawWa) : null;
+
+        $lead = PesanLead::create([
+            'kode_permintaan' => PesanLead::generateKodePermintaan(),
+            'id_user' => $user?->id,
+            'nama_pengirim' => $nama,
+            'email' => $email,
+            'no_whatsapp' => $normalizedWa,
+            'pesan' => (string) $validated['deskripsi'],
+            'status_lead' => 'New',
+            'tipe_konsultasi' => 'service',
+            'data_tambahan' => [
+                'service_name' => (string) $validated['tipe'],
+                'jenis_pertanyaan' => (string) $validated['tipe'],
+            ],
+            'tanggal_pesan' => now(),
+        ]);
+
+        KonsultasiBaruNotification::notifyAdmins($lead);
 
         return response()->json([
             'message' => 'Permintaan layanan berhasil diajukan.',
             'data' => [
-                'id' => $requestId,
+                'id' => $lead->kode_permintaan,
+                'lead_id' => $lead->id,
+                'kode_permintaan' => $lead->kode_permintaan,
                 'tipe' => $validated['tipe'],
                 'deskripsi' => $validated['deskripsi'],
-                'email' => $validated['email'] ?? null,
-                'whatsapp' => $validated['whatsapp'] ?? null,
+                'email' => $lead->email,
+                'whatsapp' => $lead->no_whatsapp,
                 'status' => 'Menunggu balasan',
-                'created_at' => now()->toIso8601String(),
-            ]
+                'created_at' => $lead->created_at?->toIso8601String(),
+            ],
         ], 201);
     }
 }

@@ -15,18 +15,28 @@ class EnsureUserIsAdmin
      */
     public function handle(Request $request, Closure $next): Response
     {
-        $user = $request->user('sanctum') ?? $request->user();
+        $user = $request->is('api/*')
+            ? ($request->user('sanctum') ?? $request->user())
+            : ($request->user() ?? $request->user('sanctum'));
 
         if ($user === null) {
-            return response()->json([
-                'message' => 'Unauthenticated.',
-            ], 401);
+            if ($request->is('api/*') || $request->expectsJson()) {
+                return response()->json([
+                    'message' => 'Unauthenticated.',
+                ], 401);
+            }
+
+            return redirect()->guest(route('login'));
         }
 
         if (! $user->isAdmin()) {
-            return response()->json([
-                'message' => 'Forbidden. Akses khusus Administrator.',
-            ], 403);
+            if ($request->is('api/*') || $request->expectsJson()) {
+                return response()->json([
+                    'message' => 'Forbidden. Akses khusus Administrator.',
+                ], 403);
+            }
+
+            abort(403, 'Forbidden. Akses khusus Administrator.');
         }
 
         return $next($request);

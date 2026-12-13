@@ -36,11 +36,10 @@ Route::get('/search', [SearchController::class, 'publicSearch']);
 Route::get('/home', [HomeController::class, 'index']);
 Route::get('/portfolios', [HomeController::class, 'portfolios']);
 
-// Service & Course Routes
+// Service Routes
 Route::get('/services', [ServiceController::class, 'index']);
 Route::get('/services/{id}', [ServiceController::class, 'show']);
 Route::post('/services/request', [ServiceController::class, 'requestService']);
-Route::get('/courses', [ServiceController::class, 'courses']);
 
 // Course Routes
 Route::get('/courses', [CourseController::class, 'index']);
@@ -81,6 +80,8 @@ Route::match(['get', 'post'], '/payment/notification', [PaymentController::class
 // Authenticated User Routes
 Route::middleware('auth:sanctum')->group(function (): void {
     Route::post('/logout', [AuthController::class, 'logout']);
+    Route::post('/email/verification-notification', [AuthController::class, 'resendVerification'])
+        ->middleware('throttle:6,1');
     Route::get('/me', [AuthController::class, 'me']);
     Route::get('/user/dashboard', [AuthController::class, 'dashboard']);
     Route::get('/my-contents', [AuthController::class, 'myContents']);

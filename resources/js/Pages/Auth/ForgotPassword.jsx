@@ -1,73 +1,87 @@
-import React, { useState } from 'react';
-import { Head, Link } from '@inertiajs/react';
-import Navbar from '@/Components/Navbar';
+import React from 'react';
+import { Head, Link, useForm } from '@inertiajs/react';
 
-export default function ForgotPassword() {
-    const [email, setEmail] = useState('');
-    const [sent, setSent] = useState(false);
+export default function ForgotPassword({ status, error }) {
+    const { data, setData, post, processing, errors } = useForm({
+        email: '',
+    });
 
     const submit = (e) => {
         e.preventDefault();
-        if (!email) return;
-        setSent(true);
+        if (!data.email) return;
+        post('/forgot-password');
     };
 
     return (
-        <div className="font-sans antialiased bg-[#F4F8FC] text-[#0A1D33] min-h-screen flex flex-col">
+        <div className="min-h-screen bg-[#020B1C] flex flex-col justify-center items-center px-6 py-12 font-sans text-white relative overflow-hidden">
             <Head title="Lupa Kata Sandi - TECHNOVA" />
 
-            <Navbar active="" />
+            {/* Background Glow */}
+            <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[600px] h-[600px] bg-indigo-500/10 rounded-full blur-[120px] pointer-events-none" />
 
-            <main className="flex-1 flex items-center justify-center px-4 py-12">
-                <div className="w-full max-w-[460px] bg-white border border-[#CFE0EE] rounded-2xl p-8 shadow-xs">
-                    <h1 className="text-2xl font-extrabold text-[#0A1D33]">
-                        Lupa kata sandi?
-                    </h1>
-                    <p className="text-xs text-[#5A6B7F] mt-1.5 leading-relaxed">
-                        Masukkan email akun.
-                    </p>
-
-                    {sent && (
-                        <div className="mt-4 bg-[#DDF8FC] border border-[#3AE7DF] text-[#071A2F] px-4 py-3 rounded-lg text-xs font-medium">
-                            Tautan pemulihan kata sandi telah dikirim ke <b>{email}</b>. Silakan periksa kotak masuk Anda.
+            {/* Centered Auth Card */}
+            <div className="w-full max-w-md bg-[#09152B] border border-slate-800/80 rounded-2xl shadow-2xl p-8 md:p-10 relative z-10 backdrop-blur-sm">
+                <div className="flex flex-col items-center text-center mb-8">
+                    <Link href="/" className="flex items-center gap-3 mb-6 group">
+                        <div className="w-10 h-10 rounded-xl bg-indigo-500/20 border border-indigo-400/30 flex items-center justify-center text-cyan-400 group-hover:scale-105 transition">
+                            <svg className="w-6 h-6" fill="none" stroke="currentColor" strokeWidth="2.2" viewBox="0 0 24 24">
+                                <path strokeLinecap="round" strokeLinejoin="round" d="M15 7a2 2 0 012 2m4 0a6 6 0 01-7.743 5.743L11 17H9v2H7v2H4a1 1 0 01-1-1v-2.586a1 1 0 01.293-.707l5.964-5.964A6 6 0 1121 9z" />
+                            </svg>
                         </div>
-                    )}
+                        <span className="font-bold text-xl tracking-widest uppercase">TECHNOVA</span>
+                    </Link>
 
-                    <form onSubmit={submit} className="mt-5 space-y-4">
+                    <h1 className="text-2xl font-bold tracking-tight mb-2">Lupa Kata Sandi?</h1>
+                    <p className="text-sm text-slate-400">
+                        {status
+                            ? 'Periksa kotak masuk email Anda untuk membuka tautan pemulihan kata sandi.'
+                            : 'Masukkan email yang terdaftar dan kami akan mengirimkan tautan pemulihan.'}
+                    </p>
+                </div>
+
+                {error && (
+                    <div className="mb-4 p-3.5 rounded-xl bg-red-500/10 border border-red-500/30 text-red-300 text-xs font-medium">
+                        {error}
+                    </div>
+                )}
+
+                {status ? (
+                    <div className="p-4 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-300 text-sm text-center mb-6">
+                        {status}
+                    </div>
+                ) : (
+                    <form onSubmit={submit} className="space-y-5">
                         <div>
-                            <label htmlFor="email" className="block text-xs font-bold text-[#0A1D33] mb-1.5">
+                            <label className="block text-xs font-semibold uppercase tracking-wider text-slate-300 mb-2">
                                 Email
                             </label>
                             <input
                                 type="email"
-                                id="email"
-                                value={email}
-                                onChange={(e) => setEmail(e.target.value)}
-                                required
-                                autoFocus
+                                value={data.email}
+                                onChange={(e) => setData('email', e.target.value)}
                                 placeholder="nama@email.com"
-                                className="w-full bg-[#F4F8FC] border border-[#CFE0EE] rounded-lg px-3.5 py-2.5 text-sm text-[#0A1D33] placeholder:text-[#5A6B7F]/70 focus:outline-none focus:ring-2 focus:ring-[#3AE7DF]/50 focus:border-[#3AE7DF] transition"
+                                className="w-full px-4 py-3 bg-[#020B1C] border border-slate-700/80 rounded-xl text-sm text-white placeholder-slate-500 focus:outline-none focus:border-cyan-400 focus:ring-1 focus:ring-cyan-400"
+                                required
                             />
+                            {errors.email && <p className="mt-1.5 text-xs text-rose-400">{errors.email}</p>}
                         </div>
 
-                        <div className="space-y-2.5 pt-1">
-                            <button
-                                type="submit"
-                                className="w-full bg-[#3AE7DF] hover:bg-cyan-300 text-[#071A2F] font-bold py-2.5 px-4 rounded-lg text-xs transition cursor-pointer"
-                            >
-                                Kirim tautan pemulihan
-                            </button>
-
-                            <Link
-                                href="/login"
-                                className="w-full block text-center bg-[#3AE7DF] hover:bg-cyan-300 text-[#071A2F] font-bold py-2.5 px-4 rounded-lg text-xs transition"
-                            >
-                                Kembali ke halaman masuk
-                            </Link>
-                        </div>
+                        <button
+                            type="submit"
+                            disabled={processing}
+                            className="w-full py-3.5 px-4 bg-[#00A2B9] hover:bg-[#008C9E] text-white font-semibold rounded-xl shadow-lg shadow-cyan-500/20 transition cursor-pointer disabled:opacity-50"
+                        >
+                            {processing ? 'Mengirim tautan...' : 'Kirim Tautan Pemulihan'}
+                        </button>
                     </form>
+                )}
+
+                <div className="mt-8 text-center">
+                    <Link href="/login" className="text-xs font-medium text-cyan-400 hover:text-cyan-300 transition">
+                        &larr; Kembali ke halaman Masuk
+                    </Link>
                 </div>
-            </main>
+            </div>
         </div>
     );
 }

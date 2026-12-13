@@ -109,9 +109,9 @@ export default function Qris({ product = null, midtrans = {} }) {
                     'X-CSRF-TOKEN': getCsrfToken(),
                 },
                 credentials: 'same-origin',
-                body: JSON.stringify({
-                    id_produk: product?.id || 1,
-                }),
+                body: JSON.stringify(
+                    product?.id ? { id_produk: product.id } : {}
+                ),
             });
 
             const json = await res.json();

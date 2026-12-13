@@ -203,6 +203,16 @@ class MidtransService
             throw new RuntimeException("Transaksi dengan order_id '{$orderId}' tidak ditemukan.");
         }
 
+        if (! is_numeric($grossAmount) || abs((float) $grossAmount - (float) $transaksi->total_harga) > 0.01) {
+            Log::warning('Midtrans webhook: gross_amount tidak sesuai dengan total transaksi', [
+                'order_id' => $orderId,
+                'expected_amount' => (float) $transaksi->total_harga,
+                'received_amount' => $grossAmount,
+            ]);
+
+            throw new RuntimeException('Jumlah pembayaran (gross_amount) tidak sesuai dengan total transaksi.');
+        }
+
         $transactionStatus = (string) ($payload['transaction_status'] ?? '');
         $fraudStatus = isset($payload['fraud_status']) ? (string) $payload['fraud_status'] : null;
         $paymentType = isset($payload['payment_type']) ? (string) $payload['payment_type'] : null;
@@ -248,6 +258,20 @@ class MidtransService
         $statusPayload = $this->checkTransactionStatus($transaksi->order_id);
 
         if (isset($statusPayload['transaction_status'])) {
+            if (isset($statusPayload['order_id']) && (string) $statusPayload['order_id'] !== $transaksi->order_id) {
+                throw new RuntimeException('Order ID dari Midtrans tidak cocok dengan transaksi.');
+            }
+
+            if (isset($statusPayload['gross_amount']) && (! is_numeric($statusPayload['gross_amount']) || abs((float) $statusPayload['gross_amount'] - (float) $transaksi->total_harga) > 0.01)) {
+                Log::warning('Midtrans syncStatus: gross_amount tidak sesuai dengan total transaksi', [
+                    'order_id' => $transaksi->order_id,
+                    'expected_amount' => (float) $transaksi->total_harga,
+                    'received_amount' => $statusPayload['gross_amount'],
+                ]);
+
+                throw new RuntimeException('Jumlah pembayaran dari Midtrans tidak sesuai dengan total transaksi.');
+            }
+
             $transactionStatus = (string) $statusPayload['transaction_status'];
             $fraudStatus = isset($statusPayload['fraud_status']) ? (string) $statusPayload['fraud_status'] : null;
             $paymentType = isset($statusPayload['payment_type']) ? (string) $statusPayload['payment_type'] : null;

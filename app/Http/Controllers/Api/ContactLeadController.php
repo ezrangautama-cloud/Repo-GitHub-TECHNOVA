@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\StoreContactLeadRequest;
 use App\Models\PesanLead;
 use App\Models\Produk;
+use App\Notifications\KonsultasiBaruNotification;
 use App\Services\WhatsAppService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -54,15 +55,8 @@ class ContactLeadController extends Controller
             $dataTambahan = array_merge($dataTambahan, $calcData);
         }
 
-        $nextNumber = (int) (PesanLead::max('id') ?? 0) + 1;
-        $kodePermintaan = 'REQ-'.str_pad((string) $nextNumber, 5, '0', STR_PAD_LEFT);
-        while (PesanLead::where('kode_permintaan', $kodePermintaan)->exists()) {
-            $nextNumber++;
-            $kodePermintaan = 'REQ-'.str_pad((string) $nextNumber, 5, '0', STR_PAD_LEFT);
-        }
-
         $lead = PesanLead::create([
-            'kode_permintaan' => $kodePermintaan,
+            'kode_permintaan' => PesanLead::generateKodePermintaan(),
             'id_user' => $user?->id,
             'nama_pengirim' => $nama,
             'email' => $email,
@@ -73,6 +67,8 @@ class ContactLeadController extends Controller
             'data_tambahan' => ! empty($dataTambahan) ? $dataTambahan : null,
             'tanggal_pesan' => now(),
         ]);
+
+        KonsultasiBaruNotification::notifyAdmins($lead);
 
         $formattedMessage = $this->whatsAppService->generateFormattedMessage(
             tipeKonsultasi: $tipe,

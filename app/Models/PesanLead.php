@@ -38,6 +38,22 @@ class PesanLead extends Model
     }
 
     /**
+     * Generate kode permintaan unik berformat REQ-00001.
+     */
+    public static function generateKodePermintaan(): string
+    {
+        $nextNumber = (int) (static::max('id') ?? 0) + 1;
+        $kodePermintaan = 'REQ-'.str_pad((string) $nextNumber, 5, '0', STR_PAD_LEFT);
+
+        while (static::where('kode_permintaan', $kodePermintaan)->exists()) {
+            $nextNumber++;
+            $kodePermintaan = 'REQ-'.str_pad((string) $nextNumber, 5, '0', STR_PAD_LEFT);
+        }
+
+        return $kodePermintaan;
+    }
+
+    /**
      * User yang mengirim pesan lead.
      */
     public function user(): BelongsTo

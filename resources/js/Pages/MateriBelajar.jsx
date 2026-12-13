@@ -2,12 +2,25 @@ import React, { useState } from 'react';
 import { Head, Link } from '@inertiajs/react';
 import PortalLayout from '@/Layouts/PortalLayout';
 
-export default function MateriBelajar() {
+export default function MateriBelajar({
+    initialCourse = null,
+    initialLessons = [],
+    initialLessonId = null,
+    hasCourseAccess = false,
+}) {
+    const [lessons] = useState(Array.isArray(initialLessons) ? initialLessons : []);
+    const [activeLessonIndex, setActiveLessonIndex] = useState(() => {
+        if (!Array.isArray(initialLessons) || initialLessons.length === 0) return 0;
+        const found = initialLessons.findIndex((l) => l.id === initialLessonId);
+        return found >= 0 ? found : 0;
+    });
     const [isPlaying, setIsPlaying] = useState(false);
-    const [progress, setProgress] = useState(32); // 32% ~ 05:15 of 16:42
-    const [currentTime, setCurrentTime] = useState('05:15');
+    const [progress, setProgress] = useState(0);
     const [youtubeModalOpen, setYoutubeModalOpen] = useState(false);
     const [toastMessage, setToastMessage] = useState('');
+
+    const activeLesson = lessons[activeLessonIndex] || null;
+    const currentVideoUrl = activeLesson?.konten_url || '';
 
     const showToast = (msg) => {
         setToastMessage(msg);
@@ -15,15 +28,56 @@ export default function MateriBelajar() {
     };
 
     const togglePlay = () => {
+        if (!activeLesson) return;
         setIsPlaying(!isPlaying);
         if (!isPlaying) {
-            showToast('Memutar video materi: Kalibrasi sensor suhu dan kelembapan DHT22');
+            showToast(`Memutar materi: ${activeLesson.judul_materi}`);
         }
     };
 
+    const selectLesson = (idx) => {
+        const target = lessons[idx];
+        if (!target) return;
+        if (target.is_locked) {
+            showToast('Materi ini terkunci. Aktifkan kursus untuk membuka seluruh modul.');
+            return;
+        }
+        setActiveLessonIndex(idx);
+        setIsPlaying(false);
+        setProgress(0);
+    };
+
+    if (!initialCourse) {
+        return (
+            <PortalLayout activeMenu="kursus-saya">
+                <Head title="Materi Belajar - TECHNOVA" />
+                <div className="bg-white border border-slate-200/80 rounded-2xl p-10 text-center max-w-2xl mx-auto mt-8">
+                    <h1 className="text-xl font-extrabold text-slate-900 mb-2">Belum Ada Kursus Aktif</h1>
+                    <p className="text-xs text-slate-500 mb-6">
+                        Anda belum memiliki kursus terbuka atau materi belajar yang dipilih. Jelajahi katalog kursus TECHNOVA untuk mulai belajar.
+                    </p>
+                    <div className="flex justify-center gap-3">
+                        <Link
+                            href="/kursus"
+                            className="bg-[#00F0FF] hover:bg-cyan-300 text-[#061426] font-bold text-xs px-5 py-2.5 rounded-xl"
+                        >
+                            Jelajahi Katalog Kursus
+                        </Link>
+                        <Link
+                            href="/kursus-saya"
+                            className="bg-white border border-slate-200 text-slate-700 font-bold text-xs px-5 py-2.5 rounded-xl"
+                        >
+                            Kembali ke Kursus Saya
+                        </Link>
+                    </div>
+                </div>
+            </PortalLayout>
+        );
+    }
+
     return (
         <PortalLayout activeMenu="kursus-saya">
-            <Head title="Kalibrasi Sensor - ESP32 untuk IoT - TECHNOVA" />
+            <Head title={`${activeLesson?.judul_materi || initialCourse.nama_produk} - TECHNOVA`} />
 
             {/* Notification Toast */}
             {toastMessage && (
@@ -54,13 +108,17 @@ export default function MateriBelajar() {
                                 Video materi ini juga dapat diakses langsung pada platform video streaming dengan resolusi penuh:
                             </p>
                             <div className="p-3 bg-slate-50 rounded-xl border border-slate-200 flex items-center justify-between text-xs font-mono text-slate-700">
-                                <span className="truncate">https://youtu.be/technova-esp32-dht22-cal</span>
-                                <button
-                                    onClick={() => showToast('Tautan YouTube disalin ke clipboard')}
-                                    className="bg-[#00F0FF] text-[#061426] font-bold text-[11px] px-3 py-1 rounded-lg hover:bg-cyan-300 ml-2 shrink-0"
-                                >
-                                    Salin
-                                </button>
+                                <span className="truncate">{currentVideoUrl || 'Tautan belum tersedia'}</span>
+                                {currentVideoUrl && (
+                                    <a
+                                        href={currentVideoUrl}
+                                        target="_blank"
+                                        rel="noopener noreferrer"
+                                        className="bg-[#00F0FF] text-[#061426] font-bold text-[11px] px-3 py-1 rounded-lg hover:bg-cyan-300 ml-2 shrink-0"
+                                    >
+                                        Buka Video
+                                    </a>
+                                )}
                             </div>
                         </div>
                         <div className="flex justify-end pt-3 border-t border-slate-100">
@@ -83,9 +141,9 @@ export default function MateriBelajar() {
                         Kursus Saya
                     </Link>
                     <span>&rsaquo;</span>
-                    <span className="text-slate-500 font-medium">ESP32 untuk IoT</span>
+                    <span className="text-slate-500 font-medium">{initialCourse.nama_produk}</span>
                     <span>&rsaquo;</span>
-                    <span className="text-slate-900 font-bold">Kalibrasi Sensor</span>
+                    <span className="text-slate-900 font-bold">{activeLesson?.judul_materi || 'Materi'}</span>
                 </div>
 
                 {/* Back to Kursus Saya Button */}
@@ -102,17 +160,17 @@ export default function MateriBelajar() {
             <div className="mb-6">
                 <div className="flex items-center gap-2 mb-2">
                     <span className="bg-[#E0F7FA] text-[#00838F] text-[10px] font-bold px-2.5 py-0.5 rounded-md tracking-wider uppercase border border-cyan-100">
-                        ESP32 UNTUK IOT
+                        {initialCourse.nama_produk}
                     </span>
                     <span className="bg-[#DEF7EC] text-[#0E9F6E] text-[10px] font-bold px-2.5 py-0.5 rounded-md tracking-wider uppercase border border-emerald-100">
-                        SEDANG BERJALAN
+                        {hasCourseAccess ? 'AKSES PENUH' : 'PRATINJAU'}
                     </span>
                 </div>
                 <h1 className="text-2xl lg:text-3xl font-extrabold text-[#0B1727] tracking-tight">
-                    Kalibrasi Sensor
+                    {activeLesson?.judul_materi || initialCourse.nama_produk}
                 </h1>
                 <p className="text-xs text-slate-500 mt-1">
-                    Pelajari cara mengkalibrasi sensor suhu dan kelembapan DHT22 pada ESP32 untuk pembacaan akurat.
+                    {activeLesson?.deskripsi || initialCourse.deskripsi}
                 </p>
             </div>
 
@@ -274,7 +332,7 @@ export default function MateriBelajar() {
                         <div className="relative z-10 p-5 pt-0">
                             {/* Video Title */}
                             <h2 className="text-white text-sm sm:text-base font-bold drop-shadow-md mb-2.5 tracking-wide">
-                                Kalibrasi sensor suhu dan kelembapan DHT22
+                                {activeLesson?.judul_materi || initialCourse.nama_produk}
                             </h2>
 
                             {/* Progress Bar Scrubber */}
@@ -313,7 +371,7 @@ export default function MateriBelajar() {
                                             </svg>
                                         )}
                                     </button>
-                                    <span className="font-semibold tracking-wider">{currentTime} / 16:42</span>
+                                    <span className="font-semibold tracking-wider">00:00 / {activeLesson?.durasi || '10:00'}</span>
                                 </div>
 
                                 {/* Right Controls: CC, Settings, Fullscreen */}
@@ -377,48 +435,62 @@ export default function MateriBelajar() {
 
                             <div className="flex-1 min-w-0">
                                 <h3 className="text-xs font-bold text-slate-900 leading-snug">
-                                    Kalibrasi sensor suhu & kelembapan DHT22
+                                    {activeLesson?.judul_materi || 'Materi Kursus'}
                                 </h3>
-                                <button
-                                    onClick={() => setYoutubeModalOpen(true)}
-                                    className="text-[11px] text-slate-500 hover:text-cyan-700 block mt-1 hover:underline cursor-pointer font-medium"
-                                >
-                                    link youtube
-                                </button>
+                                {currentVideoUrl && (
+                                    <button
+                                        onClick={() => setYoutubeModalOpen(true)}
+                                        className="text-[11px] text-slate-500 hover:text-cyan-700 block mt-1 hover:underline cursor-pointer font-medium"
+                                    >
+                                        Buka tautan video
+                                    </button>
+                                )}
                             </div>
                         </div>
 
-                        {/* Extra Course Materials list for rich user experience */}
+                        {/* Course Materials list from DB */}
                         <div className="mt-4 pt-3 border-t border-slate-100 space-y-2">
-                            <div className="flex items-center justify-between text-xs text-slate-600 hover:text-slate-900 py-1.5 px-2 rounded-lg hover:bg-slate-50 cursor-pointer">
-                                <span className="flex items-center gap-2">
-                                    <span className="w-4 text-center text-slate-400 font-bold text-[10px]">01</span>
-                                    <span>Instalasi Library DHT pada ESP32</span>
-                                </span>
-                                <span className="text-[10px] text-emerald-600 font-bold">&#10003; Selesai</span>
-                            </div>
-                            <div className="flex items-center justify-between text-xs text-slate-600 hover:text-slate-900 py-1.5 px-2 rounded-lg hover:bg-slate-50 cursor-pointer">
-                                <span className="flex items-center gap-2">
-                                    <span className="w-4 text-center text-slate-400 font-bold text-[10px]">03</span>
-                                    <span>Penanganan Jeda Pembacaan (Non-blocking)</span>
-                                </span>
-                                <span className="text-[10px] text-slate-400 font-medium">12 min</span>
-                            </div>
+                            {lessons.map((item, idx) => (
+                                <button
+                                    type="button"
+                                    key={item.id}
+                                    onClick={() => selectLesson(idx)}
+                                    className={`w-full text-left flex items-center justify-between text-xs py-1.5 px-2 rounded-lg transition cursor-pointer ${
+                                        idx === activeLessonIndex
+                                            ? 'bg-cyan-50 text-cyan-800 font-bold'
+                                            : item.is_locked
+                                                ? 'text-slate-400 cursor-not-allowed'
+                                                : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
+                                    }`}
+                                >
+                                    <span className="flex items-center gap-2 min-w-0">
+                                        <span className="w-4 text-center text-slate-400 font-bold text-[10px]">
+                                            {String(item.urutan || idx + 1).padStart(2, '0')}
+                                        </span>
+                                        <span className="truncate">{item.judul_materi}</span>
+                                    </span>
+                                    <span className="text-[10px] font-medium shrink-0 ml-2">
+                                        {item.is_locked ? 'Terkunci' : (item.durasi || 'Video')}
+                                    </span>
+                                </button>
+                            ))}
                         </div>
                     </div>
 
                     {/* Navigation Buttons Row: Sebelumnya & Berikutnya */}
                     <div className="flex items-center gap-3">
                         <button
-                            onClick={() => showToast('Membuka materi sebelumnya: Instalasi Library DHT')}
-                            className="flex-1 bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-semibold px-4 py-2.5 rounded-xl transition shadow-2xs flex items-center justify-center gap-1.5 cursor-pointer"
+                            onClick={() => activeLessonIndex > 0 && selectLesson(activeLessonIndex - 1)}
+                            disabled={activeLessonIndex <= 0}
+                            className="flex-1 bg-white border border-slate-200 hover:bg-slate-50 disabled:opacity-40 text-slate-700 text-xs font-semibold px-4 py-2.5 rounded-xl transition shadow-2xs flex items-center justify-center gap-1.5 cursor-pointer"
                         >
                             <span>&lsaquo;</span>
                             <span>Sebelumnya</span>
                         </button>
                         <button
-                            onClick={() => showToast('Membuka materi berikutnya: Penanganan Jeda Pembacaan')}
-                            className="flex-1 bg-[#0B1E34] hover:bg-[#122C4A] text-white text-xs font-semibold px-4 py-2.5 rounded-xl transition shadow-2xs flex items-center justify-center gap-1.5 cursor-pointer"
+                            onClick={() => activeLessonIndex < lessons.length - 1 && selectLesson(activeLessonIndex + 1)}
+                            disabled={activeLessonIndex >= lessons.length - 1}
+                            className="flex-1 bg-[#0B1E34] hover:bg-[#122C4A] disabled:opacity-40 text-white text-xs font-semibold px-4 py-2.5 rounded-xl transition shadow-2xs flex items-center justify-center gap-1.5 cursor-pointer"
                         >
                             <span>Berikutnya</span>
                             <span>&rsaquo;</span>

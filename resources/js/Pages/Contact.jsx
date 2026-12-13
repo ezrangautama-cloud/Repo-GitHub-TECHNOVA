@@ -27,12 +27,13 @@ export default function Contact() {
                 },
                 body: JSON.stringify({
                     tipe: form.jenis,
+                    nama: form.nama,
                     email: form.email,
-                    deskripsi: `Pengirim: ${form.nama}\n\nKonteks:\n${form.konteks}`,
+                    deskripsi: form.konteks,
                 }),
             });
             const data = await res.json();
-            if (res.ok && data.success) {
+            if (res.ok) {
                 setServerMessage(data.message || 'Permintaan layanan Anda berhasil diajukan!');
             }
             setSubmitted(true);

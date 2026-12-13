@@ -9,6 +9,7 @@ use App\Models\AksesProduk;
 use App\Models\PesanLead;
 use App\Models\Transaksi;
 use App\Models\User;
+use Illuminate\Auth\Events\Registered;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
@@ -31,10 +32,12 @@ class AuthController extends Controller
             'no_whatsapp' => $request->validated('no_whatsapp'),
         ]);
 
+        event(new Registered($user));
+
         $token = $user->createToken('auth_token')->plainTextToken;
 
         return response()->json([
-            'message' => 'Registrasi berhasil.',
+            'message' => 'Registrasi berhasil. Silakan periksa email Anda untuk melakukan verifikasi akun.',
             'data' => [
                 'user' => [
                     'id' => $user->id,
@@ -42,7 +45,10 @@ class AuthController extends Controller
                     'email' => $user->email,
                     'role' => $user->role,
                     'no_whatsapp' => $user->no_whatsapp,
+                    'email_verified_at' => $user->email_verified_at?->toIso8601String(),
+                    'is_verified' => $user->hasVerifiedEmail(),
                 ],
+                'must_verify_email' => ! $user->hasVerifiedEmail(),
                 'token' => $token,
                 'token_type' => 'Bearer',
             ],
@@ -85,9 +91,12 @@ class AuthController extends Controller
                     'email' => $user->email,
                     'role' => $user->role,
                     'no_whatsapp' => $user->no_whatsapp,
+                    'email_verified_at' => $user->email_verified_at?->toIso8601String(),
+                    'is_verified' => $user->hasVerifiedEmail(),
                 ],
                 'role' => $user->role,
                 'is_admin' => $user->isAdmin(),
+                'is_verified' => $user->hasVerifiedEmail(),
                 'token' => $token,
                 'token_type' => 'Bearer',
             ],
@@ -109,11 +118,38 @@ class AuthController extends Controller
         $user = User::where('email', $validated['email'])->first();
 
         if ($user !== null) {
-            Password::createToken($user);
+            $token = Password::createToken($user);
+            $user->sendPasswordResetNotification($token);
         }
 
         return response()->json([
             'message' => 'Tautan pemulihan dikirim jika email terdaftar.',
+        ]);
+    }
+
+    /**
+     * Resend the email verification link for the authenticated user.
+     */
+    public function resendVerification(Request $request): JsonResponse
+    {
+        $user = $request->user('sanctum') ?? $request->user();
+
+        if ($user === null) {
+            return response()->json([
+                'message' => 'Unauthenticated.',
+            ], 401);
+        }
+
+        if ($user->hasVerifiedEmail()) {
+            return response()->json([
+                'message' => 'Email akun Anda sudah terverifikasi.',
+            ]);
+        }
+
+        $user->sendEmailVerificationNotification();
+
+        return response()->json([
+            'message' => 'Tautan verifikasi email baru telah dikirim ke alamat email Anda.',
         ]);
     }
 

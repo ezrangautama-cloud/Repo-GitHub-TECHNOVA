@@ -3,7 +3,7 @@ import { Link } from '@inertiajs/react';
 
 const FALLBACK_COURSES = [
     {
-        level: 'BEGINNER',
+        level: 'Pemula',
         title: 'Electronics Fundamentals',
         format: 'Video + PDF',
         price: 'Rp 99.000',
@@ -15,7 +15,7 @@ const FALLBACK_COURSES = [
         )
     },
     {
-        level: 'BEGINNER, INTERMEDIATE',
+        level: 'Menengah',
         title: 'ESP32 for IoT',
         format: 'Video + Project',
         price: 'Rp 149.000',
@@ -27,7 +27,7 @@ const FALLBACK_COURSES = [
         )
     },
     {
-        level: 'INTERMEDIATE',
+        level: 'Menengah',
         title: 'IoT Monitoring System',
         format: 'Video + Project',
         price: 'Rp 199.000',
@@ -39,7 +39,7 @@ const FALLBACK_COURSES = [
         )
     },
     {
-        level: 'BEGINNER',
+        level: 'Pemula',
         title: 'Solar PV Fundamentals',
         format: 'Video + Workbook',
         price: 'Rp 149.000',
@@ -64,7 +64,7 @@ export default function DigitalLearningSection() {
                     if (Array.isArray(json?.data) && json.data.length > 0) {
                         setItems(
                             json.data.map((c, idx) => ({
-                                level: (c.level || 'BEGINNER').toUpperCase(),
+                                level: c.level || 'Pemula',
                                 title: c.nama_produk,
                                 format: c.format || 'Video + Project',
                                 price: `Rp ${Number(c.harga || 0).toLocaleString('id-ID')}`,
@@ -84,7 +84,7 @@ export default function DigitalLearningSection() {
                     if (Array.isArray(json?.data) && json.data.length > 0) {
                         setItems(
                             json.data.map((p, idx) => ({
-                                level: (p.level || 'DIGITAL').toUpperCase(),
+                                level: p.level || 'Pemula',
                                 title: p.nama_produk,
                                 format: p.format || 'PDF + Code',
                                 price: `Rp ${Number(p.harga || 0).toLocaleString('id-ID')}`,

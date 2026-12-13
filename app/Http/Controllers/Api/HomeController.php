@@ -23,7 +23,8 @@ class HomeController extends Controller
             })
             ->latest()
             ->take(4)
-            ->get();
+            ->get()
+            ->each(fn (Produk $s) => $s->makeHidden('file_url'));
 
         $courses = Produk::with('kategori')
             ->whereHas('kategori', function ($query): void {
@@ -72,14 +73,14 @@ class HomeController extends Controller
         }
 
         if ($request->filled('category')) {
-            $query->where('kategori', 'like', '%' . $request->input('category') . '%');
+            $query->where('kategori', 'like', '%'.$request->input('category').'%');
         }
 
         $portofolios = $query->latest()->get();
 
         return response()->json([
             'message' => 'Portfolios retrieved successfully',
-            'data' => $portofolios
+            'data' => $portofolios,
         ]);
     }
 }

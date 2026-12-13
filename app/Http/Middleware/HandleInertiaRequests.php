@@ -41,6 +41,8 @@ class HandleInertiaRequests extends Middleware
                     'role' => $user->role,
                     'avatar' => $user->avatar,
                     'no_whatsapp' => $user->no_whatsapp,
+                    'email_verified_at' => $user->email_verified_at?->toIso8601String(),
+                    'has_verified_email' => $user->hasVerifiedEmail(),
                 ] : null,
             ],
             'flash' => [

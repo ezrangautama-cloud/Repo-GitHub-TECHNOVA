@@ -39,22 +39,25 @@ class GoogleController extends Controller
         $userBaru = false;
 
         if (! $user) {
-            // Pengguna baru -> buat akun
+            // Pengguna baru -> buat akun (email sudah terverifikasi oleh Google)
             $user = User::create([
-                'name'              => $googleUser->getName(),
-                'email'             => $googleUser->getEmail(),
-                'google_id'         => $googleUser->getId(),
-                'avatar'            => $googleUser->getAvatar(),
-                'email_verified_at' => now(),
-                'role'              => 'Customer',
+                'name' => $googleUser->getName(),
+                'email' => $googleUser->getEmail(),
+                'google_id' => $googleUser->getId(),
+                'avatar' => $googleUser->getAvatar(),
+                'role' => 'Customer',
             ]);
+            $user->forceFill([
+                'email_verified_at' => now(),
+            ])->save();
             $userBaru = true;
         } else {
-            // Sudah terdaftar -> update google_id dan avatar
-            $user->update([
+            // Sudah terdaftar -> update google_id, avatar, dan pastikan email terverifikasi
+            $user->forceFill([
                 'google_id' => $googleUser->getId(),
-                'avatar'    => $googleUser->getAvatar(),
-            ]);
+                'avatar' => $googleUser->getAvatar(),
+                'email_verified_at' => $user->email_verified_at ?? now(),
+            ])->save();
         }
 
         // Autentikasikan pengguna ke sesi Laravel
@@ -77,11 +80,11 @@ class GoogleController extends Controller
 
         // Pastikan url.intended tidak mengarah ke URL callback Google atau domain lain
         $intended = $request->session()->get('url.intended');
-        if ($intended && !str_contains($intended, '/auth/google')) {
-            return redirect()->intended($target)->with('success', 'Selamat datang, ' . $user->name . '!');
+        if ($intended && ! str_contains($intended, '/auth/google')) {
+            return redirect()->intended($target)->with('success', 'Selamat datang, '.$user->name.'!');
         }
 
         return redirect()->to($target)
-            ->with('success', 'Selamat datang, ' . $user->name . '!');
+            ->with('success', 'Selamat datang, '.$user->name.'!');
     }
 }

@@ -1,156 +1,194 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { Head, Link, usePage } from '@inertiajs/react';
-import Navbar from '@/Components/Navbar';
-import Footer from '@/Components/Footer';
 
-export default function Sukses({ product = null, orderId = null }) {
+export default function Sukses({ product, orderId, initialTransaction = null }) {
     const { auth } = usePage().props;
-    const authUser = auth?.user;
+    const [transaction, setTransaction] = useState(initialTransaction);
+    const [loading, setLoading] = useState(!initialTransaction && Boolean(orderId));
 
-    const itemTitle = product?.nama_produk || 'ESP32 untuk IoT';
-    const itemCategory = product?.kategori?.nama_kategori || 'Kursus';
-    const itemMeta = product ? `${product.level || 'Semua Level'} · ${product.format || 'Video + Proyek'}` : 'Pemula · 18 materi · Video + Proyek';
-    const itemPrice = Number(product?.harga ?? 149000);
-    const formattedPrice = `Rp${itemPrice.toLocaleString('id-ID')}`;
-    const buyerName = authUser?.name || 'Peserta TECHNOVA';
-    const firstName = buyerName.trim().split(/\s+/)[0];
-    const buyerEmail = authUser?.email || 'peserta@technova.id';
+    useEffect(() => {
+        if (!orderId) return;
+
+        fetch(`/api/transactions/${encodeURIComponent(orderId)}`, {
+            headers: { Accept: 'application/json' },
+        })
+            .then((res) => (res.ok ? res.json() : null))
+            .then((json) => {
+                if (json?.data) {
+                    setTransaction(json.data);
+                }
+            })
+            .catch(() => {})
+            .finally(() => setLoading(false));
+    }, [orderId]);
+
+    const firstTxItem = transaction?.items?.[0] || transaction?.detail_transaksis?.[0]?.produk || null;
+    const txItemName = firstTxItem?.nama_produk || product?.nama_produk || 'Produk / Kursus TECHNOVA';
+    const txMeta = firstTxItem
+        ? `${firstTxItem.level || 'Semua Level'} · ${firstTxItem.format || 'Digital Akses'}`
+        : (product ? `${product.level || 'Semua Level'} · ${product.format || 'Video + Proyek'}` : 'Akses Konten Digital');
+
+    const totalBayar = transaction?.total_harga ?? product?.harga ?? 0;
+    const formattedHarga = Number(totalBayar) > 0
+        ? `Rp ${Number(totalBayar).toLocaleString('id-ID')}`
+        : 'Gratis';
+
+    const displayOrderId = transaction?.order_id || orderId || '-';
+    const buyerName = transaction?.buyer?.name || transaction?.user?.name || auth?.user?.name || 'Pelanggan TECHNOVA';
+    const buyerEmail = transaction?.buyer?.email || transaction?.user?.email || auth?.user?.email || '-';
+    const paymentMethod = (transaction?.metode_pembayaran || 'QRIS / Midtrans').toUpperCase();
+    const isPaid = transaction ? (transaction.is_paid ?? ['success', 'settlement', 'capture'].includes(transaction.status_pembayaran)) : true;
+
+    const categoryName = firstTxItem?.kategori?.nama_kategori || firstTxItem?.kategori || product?.kategori?.nama_kategori;
+    const productId = firstTxItem?.id_produk || firstTxItem?.id || product?.id;
+    const downloadUrl = firstTxItem?.download_url || (
+        categoryName === 'Digital Products' && productId ? `/api/digital-products/${productId}/download` :
+        categoryName === 'Projects' && productId ? `/api/projects/${productId}/download` :
+        null
+    );
+
+    const paidDate = transaction?.paid_at || transaction?.tanggal_transaksi || transaction?.created_at;
+    const formattedDate = paidDate
+        ? new Date(paidDate).toLocaleString('id-ID', {
+            day: '2-digit',
+            month: 'short',
+            year: 'numeric',
+            hour: '2-digit',
+            minute: '2-digit',
+        }) + ' WIB'
+        : 'Baru saja';
 
     return (
-        <div className="min-h-screen flex flex-col bg-[#F4F8FC] text-[#0A1D33] font-sans">
-            <Head title="Pembayaran Berhasil — TECHNOVA" />
-            <Navbar active="kursus" />
+        <div className="min-h-screen bg-[#020B1C] text-white font-sans flex flex-col justify-between">
+            <Head title="Selesai Pembayaran - TECHNOVA" />
 
-            {/* Dark Stepper Header (2 Langkah: Pembayaran -> Selesai) */}
-            <section className="bg-[#071A2F] text-white">
-                <div className="max-w-7xl mx-auto px-6 md:px-14 py-8 space-y-5">
-                    <div className="space-y-1.5">
-                        <p className="text-[11px] text-[#8FA8C2]">
-                            <Link href="/kursus" className="hover:text-white">Kursus</Link> / {itemTitle} / Pembayaran
-                        </p>
-                        <h1 className="text-3xl font-bold text-white">Pembayaran berhasil</h1>
-                        <p className="text-sm text-[#AFC4D8]">
-                            Terima kasih, {firstName}. Kursus {itemTitle} kini siap Anda akses.
-                        </p>
+            <header className="border-b border-slate-800/80 px-6 md:px-12 py-4 flex items-center justify-between">
+                <Link href="/" className="flex items-center gap-3">
+                    <div className="w-8 h-8 rounded-lg bg-indigo-500/20 border border-indigo-400/30 flex items-center justify-center text-cyan-400">
+                        <svg className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth="2.5" viewBox="0 0 24 24">
+                            <path strokeLinecap="round" strokeLinejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z" />
+                        </svg>
                     </div>
+                    <span className="font-bold text-base tracking-widest uppercase">TECHNOVA</span>
+                </Link>
 
-                    <div className="grid grid-cols-2 gap-4 pt-2 border-t border-white/10 text-xs max-w-md">
-                        <div className="flex items-center gap-2.5 text-[#AFC4D8]">
-                            <span className="w-6 h-6 rounded-full bg-[#3AE7DF] text-[#071A2F] font-bold flex items-center justify-center">&#10003;</span>
-                            <span>Pembayaran</span>
-                        </div>
-                        <div className="flex items-center gap-2.5">
-                            <span className="w-6 h-6 rounded-full bg-[#3AE7DF] text-[#071A2F] font-bold flex items-center justify-center">2</span>
-                            <span className="font-bold text-white">Selesai</span>
-                        </div>
+                <Link href="/kursus-saya" className="text-xs font-semibold text-cyan-400 hover:text-cyan-300 transition">
+                    Masuk ke Portal Belajar &rarr;
+                </Link>
+            </header>
+
+            <main className="max-w-3xl w-full mx-auto px-6 py-12 flex-1">
+                {/* Stepper */}
+                <div className="flex items-center justify-center gap-4 mb-10 text-xs font-semibold">
+                    <div className="flex items-center gap-2 text-emerald-400">
+                        <span className="w-6 h-6 rounded-full bg-emerald-500/20 border border-emerald-400/50 flex items-center justify-center text-[11px]">✓</span>
+                        <span>Pembayaran</span>
+                    </div>
+                    <span className="w-12 h-px bg-emerald-500/40" />
+                    <div className="flex items-center gap-2 text-cyan-400">
+                        <span className="w-6 h-6 rounded-full bg-cyan-500/20 border border-cyan-400 flex items-center justify-center text-[11px]">2</span>
+                        <span>Selesai</span>
                     </div>
                 </div>
-            </section>
 
-            <main className="flex-1 max-w-7xl w-full mx-auto px-6 md:px-14 py-8 space-y-6">
-                <div className="bg-[#E6F8F6] border border-[#3AE7DF]/40 rounded-xl px-4 py-3 text-xs">
-                    <p className="font-bold text-[#0D7377]">Pratinjau desain &middot; bukan transaksi aktif</p>
-                    <p className="text-[#5A6B7F] mt-0.5">
-                        Seluruh data pesanan dan status di halaman ini adalah contoh. Tidak ada pembayaran yang diproses.
-                    </p>
-                </div>
-
-                <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-                    {/* Left: Receipt */}
-                    <div className="lg:col-span-7 space-y-3">
-                        <div className="bg-white border border-[#CFE0EE] rounded-2xl p-6 space-y-5">
-                            <div className="flex items-center justify-between border-b border-[#CFE0EE] pb-4">
-                                <div>
-                                    <h2 className="text-lg font-bold text-[#0A1D33]">Bukti pembayaran</h2>
-                                    <p className="text-xs text-[#5A6B7F]">{orderId || 'TN-20261030-001'}</p>
-                                </div>
-                                <span className="bg-[#E7F8F1] text-[#139C72] text-xs font-bold px-3 py-1 rounded-full">
-                                    Berhasil
-                                </span>
-                            </div>
-
-                            <div className="flex items-center gap-4 pb-4 border-b border-[#CFE0EE]">
-                                <img
-                                    src="/images/figma/hero-about.png"
-                                    alt={itemTitle}
-                                    className="w-16 h-16 rounded-lg object-cover shrink-0"
-                                />
-                                <div>
-                                    <p className="text-[11px] font-bold text-[#0D7377]">{itemCategory}</p>
-                                    <p className="text-base font-bold text-[#0A1D33]">{itemTitle}</p>
-                                    <p className="text-xs text-[#5A6B7F]">{itemMeta}</p>
-                                </div>
-                            </div>
-
-                            <div className="grid grid-cols-2 gap-4 pb-4 border-b border-[#CFE0EE] text-xs">
-                                <div>
-                                    <p className="text-[#5A6B7F]">Pembeli</p>
-                                    <p className="font-bold text-[#0A1D33] mt-0.5">{buyerName}</p>
-                                    <p className="text-[#5A6B7F]">{buyerEmail}</p>
-                                </div>
-                                <div>
-                                    <p className="text-[#5A6B7F]">Metode &amp; waktu pembayaran</p>
-                                    <p className="font-bold text-[#0A1D33] mt-0.5">Midtrans</p>
-                                    <p className="text-[#5A6B7F]">Terverifikasi Otomatis</p>
-                                </div>
-                            </div>
-
-                            <div className="space-y-2 text-xs">
-                                <div className="flex justify-between"><span className="text-[#5A6B7F]">Harga kursus</span><span className="font-bold">{formattedPrice}</span></div>
-                                <div className="flex justify-between"><span className="text-[#5A6B7F]">Biaya tambahan</span><span className="font-bold">Rp0</span></div>
-                                <div className="flex justify-between items-center pt-2">
-                                    <span className="text-[#5A6B7F]">Jumlah dibayar</span>
-                                    <span className="text-xl font-bold text-[#0A1D33]">{formattedPrice}</span>
-                                </div>
-                            </div>
+                <div className="bg-[#09152B] border border-slate-800/80 rounded-2xl p-8 md:p-10 shadow-2xl">
+                    <div className="flex flex-col items-center text-center mb-8">
+                        <div className={`w-16 h-16 rounded-2xl flex items-center justify-center mb-5 ${
+                            isPaid
+                                ? 'bg-emerald-500/15 border border-emerald-400/30 text-emerald-400'
+                                : 'bg-amber-500/15 border border-amber-400/30 text-amber-400'
+                        }`}>
+                            {isPaid ? (
+                                <svg className="w-8 h-8" fill="none" stroke="currentColor" strokeWidth="2.4" viewBox="0 0 24 24">
+                                    <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
+                                </svg>
+                            ) : (
+                                <svg className="w-8 h-8" fill="none" stroke="currentColor" strokeWidth="2.2" viewBox="0 0 24 24">
+                                    <path strokeLinecap="round" strokeLinejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+                                </svg>
+                            )}
                         </div>
 
-                        <p className="text-xs text-[#5A6B7F]">
-                            Butuh bantuan terkait pesanan? Hubungi hello@technova.id.
+                        <span className={`text-[11px] font-bold uppercase tracking-widest px-3 py-1 rounded-full mb-3 ${
+                            isPaid ? 'bg-emerald-500/10 text-emerald-300 border border-emerald-500/30' : 'bg-amber-500/10 text-amber-300 border border-amber-500/30'
+                        }`}>
+                            {isPaid ? 'PEMBAYARAN TERVERIFIKASI' : `STATUS: ${transaction?.status_pembayaran?.toUpperCase() || 'PENDING'}`}
+                        </span>
+
+                        <h1 className="text-2xl md:text-3xl font-extrabold tracking-tight mb-2">
+                            {isPaid ? 'Terima Kasih! Akses Konten Anda Telah Aktif' : 'Pesanan Sedang Diproses'}
+                        </h1>
+                        <p className="text-sm text-slate-400 max-w-md">
+                            {loading
+                                ? 'Memuat rincian bukti pembayaran dari server...'
+                                : `Rincian transaksi dan akses belajar untuk ${buyerName} (${buyerEmail}) telah tercatat di akun Anda.`}
                         </p>
                     </div>
 
-                    {/* Right: Next Step Card */}
-                    <div className="lg:col-span-5">
-                        <div className="bg-white border border-[#CFE0EE] rounded-2xl p-6 space-y-4">
-                            <span className="inline-block bg-[#E7F8F1] text-[#139C72] text-[11px] font-bold px-3 py-1 rounded-full">
-                                Akses kursus terbuka
+                    {/* Item Card */}
+                    <div className="bg-[#020B1C] border border-slate-800 rounded-xl p-5 mb-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                        <div>
+                            <span className="text-[11px] font-bold uppercase tracking-wider text-cyan-400 block mb-1">
+                                {txMeta}
                             </span>
-                            <h2 className="text-xl font-bold text-[#0A1D33]">Mulai langkah pertama Anda</h2>
-                            <p className="text-xs text-[#5A6B7F]">
-                                Buka materi dari akun TECHNOVA yang terhubung dengan email pembeli.
-                            </p>
-
-                            <ul className="space-y-2 text-xs text-[#0A1D33]">
-                                <li className="flex items-center gap-2"><span className="text-[#139C72] font-bold">&#10003;</span> Materi siap dipelajari</li>
-                                <li className="flex items-center gap-2"><span className="text-[#139C72] font-bold">&#10003;</span> Video dan proyek praktik</li>
-                                <li className="flex items-center gap-2"><span className="text-[#139C72] font-bold">&#10003;</span> Mulai dari modul pengantar</li>
-                            </ul>
-
-                            <div className="space-y-2.5 pt-2">
-                                <Link
-                                    href="/kursus-saya"
-                                    className="w-full h-11 bg-[#3AE7DF] hover:bg-cyan-300 text-[#0B1F3A] text-xs font-bold rounded-lg flex items-center justify-center transition"
-                                >
-                                    Akses Kursus
-                                </Link>
-                                <Link
-                                    href="/dashboard"
-                                    className="w-full h-11 bg-white border border-[#CFE0EE] hover:bg-slate-50 text-[#0A1D33] text-xs font-bold rounded-lg flex items-center justify-center transition"
-                                >
-                                    Kembali ke Dasbor
-                                </Link>
-                            </div>
-
-                            <p className="text-[11px] text-center text-[#5A6B7F]">
-                                Kursus juga tersedia pada menu Kursus Saya di profil Anda.
-                            </p>
+                            <h2 className="text-base font-bold text-white">{txItemName}</h2>
                         </div>
+                        <div className="text-left sm:text-right">
+                            <span className="text-xs text-slate-400 block">Total Pembayaran</span>
+                            <span className="text-lg font-extrabold text-[#3AE7DF]">{formattedHarga}</span>
+                        </div>
+                    </div>
+
+                    {/* Receipt Meta Grid */}
+                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 py-5 border-y border-slate-800/80 mb-8 text-xs">
+                        <div>
+                            <span className="text-slate-400 block mb-1">ID Pesanan</span>
+                            <span className="font-mono font-bold text-white break-all">{displayOrderId}</span>
+                        </div>
+                        <div>
+                            <span className="text-slate-400 block mb-1">Metode Bayar</span>
+                            <span className="font-semibold text-white">{paymentMethod}</span>
+                        </div>
+                        <div>
+                            <span className="text-slate-400 block mb-1">Tanggal</span>
+                            <span className="font-semibold text-white">{formattedDate}</span>
+                        </div>
+                        <div>
+                            <span className="text-slate-400 block mb-1">Pembeli</span>
+                            <span className="font-semibold text-white">{buyerName}</span>
+                        </div>
+                    </div>
+
+                    {/* Actions */}
+                    <div className="flex flex-col sm:flex-row items-center justify-center gap-3">
+                        {downloadUrl ? (
+                            <a
+                                href={downloadUrl}
+                                className="w-full sm:w-auto px-6 py-3 bg-[#00A2B9] hover:bg-[#008C9E] text-white font-bold text-sm rounded-xl transition text-center shadow-lg shadow-cyan-500/20"
+                            >
+                                Unduh Berkas Sekarang
+                            </a>
+                        ) : (
+                            <Link
+                                href={categoryName === 'Courses' && productId ? `/kursus-saya/materi?course_id=${productId}` : '/kursus-saya'}
+                                className="w-full sm:w-auto px-6 py-3 bg-[#00A2B9] hover:bg-[#008C9E] text-white font-bold text-sm rounded-xl transition text-center shadow-lg shadow-cyan-500/20"
+                            >
+                                Buka Materi Sekarang
+                            </Link>
+                        )}
+                        <Link
+                            href="/dashboard"
+                            className="w-full sm:w-auto px-6 py-3 bg-slate-800 hover:bg-slate-700 text-slate-200 font-semibold text-sm rounded-xl transition text-center border border-slate-700"
+                        >
+                            Kembali ke Dasbor
+                        </Link>
                     </div>
                 </div>
             </main>
 
-            <Footer />
+            <footer className="border-t border-slate-800/80 py-5 text-center text-xs text-slate-500">
+                &copy; {new Date().getFullYear()} TECHNOVA Engineering Studio &amp; Academy.
+            </footer>
         </div>
     );
 }

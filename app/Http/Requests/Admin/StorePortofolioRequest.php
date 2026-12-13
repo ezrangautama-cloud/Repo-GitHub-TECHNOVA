@@ -2,8 +2,10 @@
 
 namespace App\Http\Requests\Admin;
 
+use App\Support\LevelNormalizer;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
 
 class StorePortofolioRequest extends FormRequest
 {
@@ -16,6 +18,18 @@ class StorePortofolioRequest extends FormRequest
     }
 
     /**
+     * Standardize level tag input before validation.
+     */
+    protected function prepareForValidation(): void
+    {
+        if ($this->has('level')) {
+            $this->merge([
+                'level' => LevelNormalizer::normalize($this->input('level') !== null ? (string) $this->input('level') : null),
+            ]);
+        }
+    }
+
+    /**
      * Get the validation rules that apply to the request.
      *
      * @return array<string, ValidationRule|array<mixed>|string>
@@ -25,7 +39,7 @@ class StorePortofolioRequest extends FormRequest
         return [
             'judul_proyek' => ['required', 'string', 'max:150'],
             'kategori' => ['nullable', 'string', 'max:100'],
-            'level' => ['nullable', 'string', 'max:100'],
+            'level' => ['nullable', 'string', Rule::in(LevelNormalizer::CANONICAL_LEVELS)],
             'harga' => ['nullable', 'numeric', 'min:0'],
             'deskripsi' => ['required', 'string'],
             'teknologi' => ['nullable', 'string', 'max:255'],
@@ -43,6 +57,7 @@ class StorePortofolioRequest extends FormRequest
     {
         return [
             'judul_proyek.required' => 'Judul proyek wajib diisi.',
+            'level.in' => 'Tag level harus berupa Pemula, Menengah, atau Lanjutan.',
             'deskripsi.required' => 'Deskripsi proyek wajib diisi.',
             'harga.numeric' => 'Harga proyek harus berupa angka.',
             'image.image' => 'File harus berupa gambar.',

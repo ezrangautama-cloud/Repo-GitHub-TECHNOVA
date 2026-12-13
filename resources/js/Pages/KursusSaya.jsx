@@ -17,7 +17,7 @@ export default function KursusSaya({
 
     // Tab 1: Kursus (4)
     const [courses, setCourses] = useState(() => {
-        if (Array.isArray(initialCourses) && initialCourses.length > 0) {
+        if (Array.isArray(initialCourses)) {
             return initialCourses.map((c, i) => ({
                 id: c.id,
                 nama: c.nama_produk || c.nama,
@@ -68,9 +68,9 @@ export default function KursusSaya({
         ];
     });
 
-    // Tab 2: Produk (6)
+    // Tab 2: Produk
     const [products, setProducts] = useState(() => {
-        if (Array.isArray(initialProducts) && initialProducts.length > 0) {
+        if (Array.isArray(initialProducts)) {
             return initialProducts.map((p) => ({
                 id: p.id,
                 headerBadge: (p.format || 'PDF + KODE').toUpperCase(),
@@ -139,14 +139,15 @@ export default function KursusSaya({
         ];
     });
 
-    // Tab 3: Proyek (3)
+    // Tab 3: Proyek
     const [projects, setProjects] = useState(() => {
-        if (Array.isArray(initialProjects) && initialProjects.length > 0) {
+        if (Array.isArray(initialProjects)) {
             return initialProjects.map((proj) => ({
                 id: proj.id,
                 category: (proj.kategori || 'PROYEK').toUpperCase(),
-                title: proj.judul_proyek || proj.title,
+                title: proj.judul_proyek || proj.nama_produk || proj.title,
                 desc: proj.deskripsi || '',
+                downloadUrl: proj.download_url || `/api/projects/${proj.id}/download`,
                 items: proj.teknologi ? proj.teknologi.split(',').map((t) => t.trim()) : [
                     'Dokumentasi rancangan sistem',
                     'Panduan integrasi ESP32 & sensor',
@@ -191,63 +192,55 @@ export default function KursusSaya({
         ];
     });
 
-    // Live sync with API endpoints
+    // Live sync with authenticated unlocked user items when props aren't injected directly
     React.useEffect(() => {
-        if (activeTab === 'kursus') {
-            fetch('/api/courses')
-                .then((res) => (res.ok ? res.json() : null))
-                .then((json) => {
-                    if (Array.isArray(json?.data) && json.data.length > 0) {
-                        setCourses(json.data.map((c, i) => ({
-                            id: c.id,
-                            nama: c.nama_produk,
-                            tag: (c.level ? `IOT · ${c.level}` : 'IOT · PEMULA').toUpperCase(),
-                            materi: c.format || '12 materi',
-                            deskripsi: c.deskripsi || '',
-                            imageBg: i % 2 === 0 ? 'from-slate-700 to-slate-900' : 'from-cyan-900 to-slate-900',
-                            label: c.nama_produk
-                        })));
-                    }
-                })
-                .catch(() => {});
-        } else if (activeTab === 'produk') {
-            fetch('/api/digital-products')
-                .then((res) => (res.ok ? res.json() : null))
-                .then((json) => {
-                    if (Array.isArray(json?.data) && json.data.length > 0) {
-                        setProducts(json.data.map((p) => ({
-                            id: p.id,
-                            headerBadge: (p.format || 'PDF + KODE').toUpperCase(),
-                            category: (p.level ? `IOT · ${p.level}` : 'IOT · DIGITAL').toUpperCase(),
-                            title: p.nama_produk,
-                            desc: p.deskripsi,
-                            btnAction: p.is_unlocked ? 'Unduh Berkas' : (p.format?.toLowerCase().includes('pdf') ? 'Unduh PDF' : 'Akses Berkas'),
-                            downloadUrl: p.download_url || `/api/digital-products/${p.id}/download`,
-                        })));
-                    }
-                })
-                .catch(() => {});
-        } else if (activeTab === 'proyek') {
-            fetch('/api/portfolios')
-                .then((res) => (res.ok ? res.json() : null))
-                .then((json) => {
-                    if (Array.isArray(json?.data) && json.data.length > 0) {
-                        setProjects(json.data.map((proj) => ({
-                            id: proj.id,
-                            category: (proj.kategori || 'PROYEK').toUpperCase(),
-                            title: proj.judul_proyek,
-                            desc: proj.deskripsi,
-                            items: proj.teknologi ? proj.teknologi.split(',').map((t) => t.trim()) : [
-                                'Dokumentasi rancangan sistem',
-                                'Panduan integrasi ESP32 & sensor',
-                                'Lembar validasi & dokumentasi',
-                            ]
-                        })));
-                    }
-                })
-                .catch(() => {});
+        if (Array.isArray(initialCourses) || Array.isArray(initialProducts) || Array.isArray(initialProjects)) {
+            return;
         }
-    }, [activeTab]);
+        fetch('/api/my-contents')
+            .then((res) => (res.ok ? res.json() : null))
+            .then((json) => {
+                const payload = json?.data;
+                if (!payload) return;
+                if (Array.isArray(payload.courses)) {
+                    setCourses(payload.courses.map((c, i) => ({
+                        id: c.id,
+                        nama: c.nama_produk,
+                        tag: (c.level ? `IOT · ${c.level}` : 'IOT · PEMULA').toUpperCase(),
+                        materi: c.format || `${c.materis_count || 0} materi`,
+                        deskripsi: c.deskripsi || '',
+                        imageBg: i % 2 === 0 ? 'from-slate-700 to-slate-900' : 'from-cyan-900 to-slate-900',
+                        label: c.nama_produk || 'Kursus IoT',
+                    })));
+                }
+                if (Array.isArray(payload.digital_products)) {
+                    setProducts(payload.digital_products.map((p) => ({
+                        id: p.id,
+                        headerBadge: (p.format || 'PDF + KODE').toUpperCase(),
+                        category: (p.level ? `IOT · ${p.level}` : 'IOT · DIGITAL').toUpperCase(),
+                        title: p.nama_produk,
+                        desc: p.deskripsi || '',
+                        btnAction: p.format?.toLowerCase().includes('pdf') ? 'Unduh PDF' : 'Akses Berkas',
+                        downloadUrl: p.download_url || `/api/digital-products/${p.id}/download`,
+                    })));
+                }
+                if (Array.isArray(payload.projects)) {
+                    setProjects(payload.projects.map((proj) => ({
+                        id: proj.id,
+                        category: (proj.kategori || 'PROYEK').toUpperCase(),
+                        title: proj.nama_produk,
+                        desc: proj.deskripsi || '',
+                        downloadUrl: proj.download_url || `/api/projects/${proj.id}/download`,
+                        items: [
+                            'Dokumentasi rancangan sistem',
+                            'Panduan integrasi ESP32 & sensor',
+                            'Lembar validasi & dokumentasi',
+                        ],
+                    })));
+                }
+            })
+            .catch(() => {});
+    }, []);
 
     const currentSearchPlaceholder = 
         activeTab === 'produk' 
@@ -282,16 +275,16 @@ export default function KursusSaya({
                 </div>
 
                 {/* Top Right Action Button */}
-                {activeTab === 'kursus' && (
+                {activeTab === 'kursus' && courses.length > 0 && (
                     <Link
-                        href="/kursus-saya/materi"
+                        href={`/kursus-saya/materi?course_id=${courses[0].id}`}
                         className="inline-flex items-center gap-2.5 bg-[#07172B] hover:bg-[#0B213E] text-white px-4 py-2.5 rounded-xl border border-slate-800 transition shadow-xs group self-start md:self-auto"
                     >
                         <span className="text-[10px] font-extrabold text-[#00F0FF] uppercase tracking-wider">
                             LANGKAH BERIKUTNYA
                         </span>
                         <span className="text-xs font-semibold text-slate-200">
-                            Pilih ESP32 untuk IoT
+                            Lanjut: {courses[0].nama}
                         </span>
                         <span className="text-cyan-400 text-sm font-bold group-hover:translate-x-0.5 transition-transform">
                             &rarr;
@@ -312,7 +305,7 @@ export default function KursusSaya({
                                 : 'bg-white border border-slate-200 text-slate-600 hover:border-slate-300'
                         }`}
                     >
-                        Kursus · 4
+                        Kursus · {courses.length}
                     </button>
                     <button
                         onClick={() => setActiveTab('produk')}
@@ -322,7 +315,7 @@ export default function KursusSaya({
                                 : 'bg-white border border-slate-200 text-slate-600 hover:border-slate-300'
                         }`}
                     >
-                        Produk · 6
+                        Produk · {products.length}
                     </button>
                     <button
                         onClick={() => setActiveTab('proyek')}
@@ -332,7 +325,7 @@ export default function KursusSaya({
                                 : 'bg-white border border-slate-200 text-slate-600 hover:border-slate-300'
                         }`}
                     >
-                        Proyek · 3
+                        Proyek · {projects.length}
                     </button>
                 </div>
 
@@ -358,13 +351,14 @@ export default function KursusSaya({
                 </div>
             </div>
 
-            {/* ===================== TAB 1: KURSUS (4) ===================== */}
+            {/* ===================== TAB 1: KURSUS ===================== */}
             {activeTab === 'kursus' && (
+                courses.length > 0 ? (
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                     {courses.map((c) => (
                         <Link
                             key={c.id}
-                            href="/kursus-saya/materi"
+                            href={`/kursus-saya/materi?course_id=${c.id}`}
                             className="bg-white border border-slate-200/80 rounded-2xl overflow-hidden shadow-xs hover:shadow-md hover:border-cyan-500/50 transition group block"
                         >
                             {/* Course Image Header */}
@@ -394,10 +388,20 @@ export default function KursusSaya({
                         </Link>
                     ))}
                 </div>
+                ) : (
+                    <div className="bg-white border border-slate-200/80 rounded-2xl p-10 text-center">
+                        <p className="text-sm font-bold text-slate-800 mb-1">Belum ada kursus yang aktif di akun Anda.</p>
+                        <p className="text-xs text-slate-500 mb-4">Jelajahi katalog kursus untuk memulai pembelajaran teknik bersama TECHNOVA.</p>
+                        <Link href="/kursus" className="inline-block bg-[#00F0FF] hover:bg-cyan-300 text-[#061426] font-bold text-xs px-4 py-2 rounded-xl">
+                            Jelajahi Kursus
+                        </Link>
+                    </div>
+                )
             )}
 
-            {/* ===================== TAB 2: PRODUK DIGITAL (6) ===================== */}
+            {/* ===================== TAB 2: PRODUK DIGITAL ===================== */}
             {activeTab === 'produk' && (
+                products.length > 0 ? (
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
                     {products.map((p) => (
                         <div
@@ -452,10 +456,20 @@ export default function KursusSaya({
                         </div>
                     ))}
                 </div>
+                ) : (
+                    <div className="bg-white border border-slate-200/80 rounded-2xl p-10 text-center">
+                        <p className="text-sm font-bold text-slate-800 mb-1">Belum ada produk digital yang dimiliki.</p>
+                        <p className="text-xs text-slate-500 mb-4">Temukan modul praktikum, template Simulink, dan skematik di katalog produk digital.</p>
+                        <Link href="/produk-digital" className="inline-block bg-[#00F0FF] hover:bg-cyan-300 text-[#061426] font-bold text-xs px-4 py-2 rounded-xl">
+                            Jelajahi Produk Digital
+                        </Link>
+                    </div>
+                )
             )}
 
-            {/* ===================== TAB 3: PROYEK (3) ===================== */}
+            {/* ===================== TAB 3: PROYEK ===================== */}
             {activeTab === 'proyek' && (
+                projects.length > 0 ? (
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
                     {projects.map((proj) => (
                         <div
@@ -501,22 +515,26 @@ export default function KursusSaya({
 
                             {/* Buttons */}
                             <div className="px-5 pb-5 pt-3 flex items-center gap-2 border-t border-slate-800/80">
-                                <button
+                                <a
+                                    href={proj.downloadUrl || `/api/projects/${proj.id}/download`}
                                     onClick={() => showToast(`Mengunduh berkas panduan ${proj.title}...`)}
-                                    className="bg-[#00F0FF] hover:bg-cyan-300 text-[#061426] font-bold text-xs px-3.5 py-1.5 rounded-xl transition shadow-2xs cursor-pointer active:scale-95"
+                                    className="bg-[#00F0FF] hover:bg-cyan-300 text-[#061426] font-bold text-xs px-3.5 py-1.5 rounded-xl transition shadow-2xs cursor-pointer active:scale-95 inline-block"
                                 >
                                     Akses Berkas
-                                </button>
-                                <button
-                                    onClick={() => showToast(`Membuka studi kasus ${proj.title}`)}
-                                    className="bg-transparent border border-slate-700 hover:bg-slate-800 text-white font-bold text-xs px-3.5 py-1.5 rounded-xl transition cursor-pointer"
-                                >
-                                    Lihat Proyek
-                                </button>
+                                </a>
                             </div>
                         </div>
                     ))}
                 </div>
+                ) : (
+                    <div className="bg-white border border-slate-200/80 rounded-2xl p-10 text-center">
+                        <p className="text-sm font-bold text-slate-800 mb-1">Belum ada proyek berlisensi yang dimiliki.</p>
+                        <p className="text-xs text-slate-500 mb-4">Lihat studi kasus dan proyek teknik yang tersedia di katalog TECHNOVA.</p>
+                        <Link href="/proyek" className="inline-block bg-[#00F0FF] hover:bg-cyan-300 text-[#061426] font-bold text-xs px-4 py-2 rounded-xl">
+                            Lihat Proyek
+                        </Link>
+                    </div>
+                )
             )}
         </PortalLayout>
     );

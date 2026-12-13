@@ -1,7 +1,20 @@
 <?php
 
 use App\Http\Controllers\GoogleController;
+use App\Http\Requests\RegisterRequest;
+use App\Models\PesanLead;
+use App\Models\Portofolio;
+use App\Models\Produk;
+use App\Models\Transaksi;
+use App\Models\User;
+use Illuminate\Auth\Events\Registered;
+use Illuminate\Foundation\Auth\EmailVerificationRequest;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Password;
 use Illuminate\Support\Facades\Route;
+use Illuminate\Support\Str;
 use Inertia\Inertia;
 
 Route::get('/', function () {
@@ -15,7 +28,7 @@ Route::get('/login', function () {
     ]);
 })->name('login');
 
-Route::post('/login', function (\Illuminate\Http\Request $request) {
+Route::post('/login', function (Request $request) {
     $credentials = $request->validate([
         'username' => 'required',
         'password' => 'required',
@@ -24,16 +37,22 @@ Route::post('/login', function (\Illuminate\Http\Request $request) {
         'password.required' => 'Kata sandi wajib diisi.',
     ]);
 
-    $user = \App\Models\User::where('email', $credentials['username'])
+    $user = User::where('email', $credentials['username'])
         ->orWhere('name', $credentials['username'])
         ->first();
 
-    if ($user && \Illuminate\Support\Facades\Hash::check($credentials['password'], $user->password)) {
-        \Illuminate\Support\Facades\Auth::login($user, $request->boolean('remember'));
+    if ($user && Hash::check($credentials['password'], $user->password)) {
+        Auth::login($user, $request->boolean('remember'));
         $request->session()->regenerate();
 
+        if (! $user->hasVerifiedEmail()) {
+            return redirect()->route('verification.notice')
+                ->with('status', 'Akun Anda belum diverifikasi. Silakan periksa email Anda untuk tautan verifikasi.');
+        }
+
         $target = $user->isAdmin() ? route('admin.kursus') : route('dashboard');
-        return redirect()->intended($target)->with('success', 'Selamat datang kembali, ' . $user->name . '!');
+
+        return redirect()->intended($target)->with('success', 'Selamat datang kembali, '.$user->name.'!');
     }
 
     return back()->with('error', 'Email/Username atau kata sandi yang Anda masukkan salah!')->withInput();
@@ -45,93 +64,387 @@ Route::get('/register', function () {
     ]);
 })->name('register');
 
-Route::get('/forgot-password', function () {
-    return Inertia::render('Auth/ForgotPassword');
-})->name('password.request');
-
-Route::post('/register', function (\App\Http\Requests\RegisterRequest $request) {
+Route::post('/register', function (RegisterRequest $request) {
     $validated = $request->validated();
 
-    $user = \App\Models\User::create([
+    $user = User::create([
         'name' => $validated['name'],
         'email' => $validated['email'],
         'no_whatsapp' => $validated['no_whatsapp'] ?? null,
-        'password' => \Illuminate\Support\Facades\Hash::make($validated['password']),
+        'password' => Hash::make($validated['password']),
         'role' => 'Customer',
     ]);
 
-    \Illuminate\Support\Facades\Auth::login($user);
+    event(new Registered($user));
+
+    Auth::login($user);
     $request->session()->regenerate();
 
-    return redirect()->route('dashboard')->with('success', 'Pendaftaran berhasil! Selamat datang, ' . $user->name . '.');
+    return redirect()->route('verification.notice')
+        ->with('success', 'Pendaftaran berhasil! Kami telah mengirimkan tautan verifikasi ke email '.$user->email.'.');
 })->name('register.post');
 
-Route::post('/logout', function (\Illuminate\Http\Request $request) {
-    \Illuminate\Support\Facades\Auth::logout();
+Route::get('/forgot-password', function () {
+    return Inertia::render('Auth/ForgotPassword', [
+        'status' => session('status'),
+        'error' => session('error'),
+    ]);
+})->name('password.request');
+
+Route::post('/forgot-password', function (Request $request) {
+    $validated = $request->validate([
+        'email' => ['required', 'string', 'email', 'max:150'],
+    ], [
+        'email.required' => 'Alamat email wajib diisi.',
+        'email.email' => 'Format alamat email tidak valid.',
+    ]);
+
+    $user = User::where('email', $validated['email'])->first();
+
+    if ($user !== null) {
+        $token = Password::createToken($user);
+        $user->sendPasswordResetNotification($token);
+    }
+
+    return back()->with('status', 'Tautan pemulihan kata sandi telah dikirim jika email Anda terdaftar.');
+})->middleware('throttle:6,1')->name('password.email');
+
+Route::get('/reset-password/{token}', function (Request $request, string $token) {
+    return Inertia::render('Auth/ResetPassword', [
+        'token' => $token,
+        'email' => (string) $request->query('email', ''),
+        'error' => session('error'),
+    ]);
+})->name('password.reset');
+
+Route::post('/reset-password', function (Request $request) {
+    $validated = $request->validate([
+        'token' => ['required', 'string'],
+        'email' => ['required', 'string', 'email', 'max:150'],
+        'password' => ['required', 'string', 'min:8', 'confirmed'],
+    ], [
+        'token.required' => 'Token pemulihan kata sandi tidak ditemukan.',
+        'email.required' => 'Alamat email wajib diisi.',
+        'email.email' => 'Format alamat email tidak valid.',
+        'password.required' => 'Kata sandi baru wajib diisi.',
+        'password.min' => 'Kata sandi baru minimal 8 karakter.',
+        'password.confirmed' => 'Konfirmasi kata sandi tidak cocok.',
+    ]);
+
+    $user = User::where('email', $validated['email'])->first();
+
+    if ($user === null || ! Password::tokenExists($user, $validated['token'])) {
+        return back()->with('error', 'Token pemulihan kata sandi tidak valid atau sudah kedaluwarsa.')->withInput();
+    }
+
+    $user->forceFill([
+        'password' => Hash::make($validated['password']),
+        'remember_token' => Str::random(60),
+    ])->save();
+
+    Password::deleteToken($user);
+    $user->tokens()->delete();
+
+    return redirect()->route('login')
+        ->with('success', 'Kata sandi Anda berhasil diperbarui. Silakan masuk dengan kata sandi baru.');
+})->name('password.update');
+
+Route::post('/logout', function (Request $request) {
+    Auth::logout();
     $request->session()->invalidate();
     $request->session()->regenerateToken();
+
     return redirect()->route('login')->with('success', 'Anda telah berhasil logout dari sistem.');
 })->name('logout');
 
-// Google SSO Authentication (seperti pada ppw/laravel)
+// Email Verification Routes
+Route::middleware('auth')->group(function () {
+    Route::get('/email/verify', function (Request $request) {
+        $user = $request->user();
+
+        if ($user->hasVerifiedEmail()) {
+            return redirect()->route($user->isAdmin() ? 'admin.kursus' : 'dashboard');
+        }
+
+        return Inertia::render('Auth/VerifyEmail', [
+            'email' => $user->email,
+            'status' => session('status'),
+            'success' => session('success'),
+        ]);
+    })->name('verification.notice');
+
+    Route::get('/email/verify/{id}/{hash}', function (EmailVerificationRequest $request) {
+        $request->fulfill();
+        $user = $request->user();
+
+        $target = $user->isAdmin() ? route('admin.kursus') : route('dashboard');
+
+        return redirect()->intended($target)
+            ->with('success', 'Alamat email Anda berhasil diverifikasi! Selamat datang di TECHNOVA.');
+    })->middleware(['signed', 'throttle:6,1'])->name('verification.verify');
+
+    Route::post('/email/verification-notification', function (Request $request) {
+        $user = $request->user();
+
+        if ($user->hasVerifiedEmail()) {
+            return redirect()->intended($user->isAdmin() ? route('admin.kursus') : route('dashboard'));
+        }
+
+        $user->sendEmailVerificationNotification();
+
+        return back()->with('status', 'Tautan verifikasi baru telah dikirim ke alamat email Anda.');
+    })->middleware('throttle:6,1')->name('verification.send');
+});
+
+// Google SSO Authentication
 Route::middleware('guest')->group(function () {
     Route::get('/auth/google', [GoogleController::class, 'redirect'])->name('google.redirect');
     Route::get('/auth/google/callback', [GoogleController::class, 'callback'])->name('google.callback');
 });
 
-Route::get('/dashboard', function () {
-    return Inertia::render('Dashboard');
-})->name('dashboard');
+// Authenticated & Verified Participant Portal Routes
+Route::middleware(['auth', 'verified'])->group(function () {
+    Route::get('/dashboard', function () {
+        return Inertia::render('Dashboard');
+    })->name('dashboard');
 
-// Participant Portal direct routes
-Route::get('/profil', function () {
-    return Inertia::render('Admin/Profil');
-})->name('profil');
+    Route::get('/profil', function (Request $request) {
+        $user = $request->user();
 
-Route::get('/kursus-saya', function () {
-    $courses = \App\Models\Produk::with('kategori')
-        ->whereHas('kategori', fn($q) => $q->where('nama_kategori', 'Courses'))
-        ->latest()
-        ->get();
-    $digitalProducts = \App\Models\Produk::with('kategori')
-        ->whereHas('kategori', fn($q) => $q->where('nama_kategori', 'Digital Products'))
-        ->latest()
-        ->get();
-    $portofolios = \App\Models\Portofolio::latest()->get();
+        return Inertia::render('Profil', [
+            'profileStats' => [
+                'unlocked_count' => $user->aksesProduks()->where('status_akses', 'Unlocked')->count(),
+                'transactions_count' => $user->transaksis()->count(),
+                'service_requests_count' => PesanLead::where(function ($q) use ($user) {
+                    $q->where('id_user', $user->id);
+                    if (! empty($user->email)) {
+                        $q->orWhere('email', $user->email);
+                    }
+                })->count(),
+            ],
+        ]);
+    })->name('profil');
 
-    return Inertia::render('KursusSaya', [
-        'initialCourses' => $courses,
-        'initialProducts' => $digitalProducts,
-        'initialProjects' => $portofolios,
-    ]);
-})->name('kursus-saya');
+    Route::get('/kursus-saya', function (Request $request) {
+        $user = $request->user();
 
-Route::get('/kursus-saya/materi', function () {
-    return Inertia::render('MateriBelajar');
-})->name('kursus-saya.materi');
+        $unlockedProducts = Produk::with('kategori')
+            ->withCount('materis')
+            ->whereHas('aksesProduks', function ($q) use ($user) {
+                $q->where('id_user', $user->id)
+                    ->where('status_akses', 'Unlocked');
+            })
+            ->latest()
+            ->get()
+            ->each(fn (Produk $p) => $p->makeHidden('file_url'));
 
-Route::get('/layanan-saya', function () {
-    return Inertia::render('LayananSaya');
-})->name('layanan-saya');
+        $courses = $unlockedProducts->filter(
+            fn (Produk $p): bool => $p->kategori?->nama_kategori === 'Courses'
+        )->values();
 
-Route::get('/permintaan-layanan', function () {
-    return redirect()->route('profil');
-});
+        $digitalProducts = $unlockedProducts->filter(
+            fn (Produk $p): bool => $p->kategori?->nama_kategori === 'Digital Products'
+        )->values();
 
-Route::get('/notifikasi', function () {
-    return redirect()->route('profil');
+        $projects = $unlockedProducts->filter(
+            fn (Produk $p): bool => $p->kategori?->nama_kategori === 'Projects'
+        )->map(function (Produk $p): array {
+            return [
+                'id' => $p->id,
+                'judul_proyek' => $p->nama_produk,
+                'kategori' => 'Projects',
+                'level' => $p->level,
+                'format' => $p->format,
+                'deskripsi' => $p->deskripsi,
+                'download_url' => url("/api/projects/{$p->id}/download"),
+            ];
+        })->values();
+
+        return Inertia::render('KursusSaya', [
+            'initialCourses' => $courses,
+            'initialProducts' => $digitalProducts,
+            'initialProjects' => $projects,
+        ]);
+    })->name('kursus-saya');
+
+    Route::get('/kursus-saya/materi', function (Request $request) {
+        $user = $request->user();
+        $courseId = $request->query('course_id');
+        $lessonId = $request->query('lesson_id');
+
+        $course = null;
+        if (is_numeric($courseId)) {
+            $course = Produk::with('materis')
+                ->where('id', (int) $courseId)
+                ->whereHas('kategori', fn ($q) => $q->where('nama_kategori', 'Courses'))
+                ->firstOrFail();
+        } else {
+            $course = Produk::with('materis')
+                ->whereHas('kategori', fn ($q) => $q->where('nama_kategori', 'Courses'))
+                ->whereHas('aksesProduks', function ($q) use ($user) {
+                    $q->where('id_user', $user->id)
+                        ->where('status_akses', 'Unlocked');
+                })
+                ->first();
+        }
+
+        if ($course === null) {
+            return Inertia::render('MateriBelajar', [
+                'initialCourse' => null,
+                'initialLessons' => [],
+                'initialLessonId' => null,
+                'hasCourseAccess' => false,
+            ]);
+        }
+
+        $isUnlocked = $user->isAdmin() || $user->aksesProduks()
+            ->where('id_produk', $course->id)
+            ->where('status_akses', 'Unlocked')
+            ->exists();
+
+        $selectedLesson = is_numeric($lessonId)
+            ? $course->materis->firstWhere('id', (int) $lessonId)
+            : $course->materis->first();
+
+        if (! $isUnlocked && ! ($selectedLesson?->is_preview ?? false)) {
+            abort(403, 'Akses ditolak. Anda belum memiliki akses ke kursus ini.');
+        }
+
+        $courseData = [
+            'id' => $course->id,
+            'nama_produk' => $course->nama_produk,
+            'level' => $course->level,
+            'format' => $course->format,
+            'deskripsi' => $course->deskripsi,
+        ];
+
+        $lessons = $course->materis->map(function ($m) use ($isUnlocked) {
+            $canAccess = $isUnlocked || $m->is_preview;
+
+            return [
+                'id' => $m->id,
+                'judul_modul' => $m->judul_modul,
+                'judul_materi' => $m->judul_materi,
+                'deskripsi' => $m->deskripsi,
+                'tipe' => $m->tipe,
+                'durasi' => $m->durasi,
+                'urutan' => $m->urutan,
+                'is_preview' => $m->is_preview,
+                'is_locked' => ! $canAccess,
+                'konten_url' => $canAccess ? $m->konten_url : null,
+            ];
+        })->values();
+
+        return Inertia::render('MateriBelajar', [
+            'initialCourse' => $courseData,
+            'initialLessons' => $lessons,
+            'initialLessonId' => $selectedLesson?->id,
+            'hasCourseAccess' => $isUnlocked,
+        ]);
+    })->name('kursus-saya.materi');
+
+    Route::get('/layanan-saya', function (Request $request) {
+        $user = $request->user();
+
+        $myRequests = PesanLead::with('responder:id,name,email')
+            ->where(function ($q) use ($user) {
+                $q->where('id_user', $user->id);
+                if (! empty($user->email)) {
+                    $q->orWhere('email', $user->email);
+                }
+            })
+            ->latest()
+            ->get();
+
+        return Inertia::render('LayananSaya', [
+            'initialRequests' => $myRequests,
+        ]);
+    })->name('layanan-saya');
+
+    Route::get('/permintaan-layanan', function () {
+        return redirect()->route('layanan-saya');
+    });
+
+    Route::get('/notifikasi', function () {
+        return redirect()->route('profil');
+    });
+
+    // Checkout Flow (Protected by auth & verified email)
+    Route::get('/checkout', function () {
+        $productId = request()->query('product_id');
+
+        return redirect()->route('checkout.qris', $productId ? ['product_id' => $productId] : []);
+    })->name('checkout.ringkasan');
+
+    Route::get('/checkout/qris', function () {
+        $productId = request()->query('product_id');
+        $product = is_numeric($productId)
+            ? Produk::with('kategori')
+                ->where('id', (int) $productId)
+                ->whereHas('kategori', fn ($q) => $q->whereIn('nama_kategori', ['Courses', 'Digital Products', 'Projects']))
+                ->first()
+            : null;
+
+        $product?->makeHidden('file_url');
+
+        return Inertia::render('Checkout/Qris', [
+            'product' => $product,
+            'midtrans' => [
+                'client_key' => config('midtrans.client_key'),
+                'snap_js_url' => config('midtrans.snap_js_url'),
+                'is_configured' => ! empty(config('midtrans.server_key')) && ! empty(config('midtrans.client_key')),
+            ],
+        ]);
+    })->name('checkout.qris');
+
+    Route::get('/checkout/sukses', function (Request $request) {
+        $user = $request->user();
+        $productId = $request->query('product_id');
+        $orderId = $request->query('order_id');
+
+        $product = is_numeric($productId)
+            ? Produk::with('kategori')->find((int) $productId)?->makeHidden('file_url')
+            : null;
+
+        $transaction = null;
+        if (is_string($orderId) && $orderId !== '') {
+            $trxQuery = Transaksi::with([
+                'user:id,name,email,no_whatsapp',
+                'detailTransaksis.produk.kategori',
+            ])->where('order_id', $orderId);
+
+            if (! $user->isAdmin()) {
+                $trxQuery->where('id_user', $user->id);
+            }
+
+            $trx = $trxQuery->first();
+            if ($trx !== null) {
+                $trx->detailTransaksis->each(function ($detail) {
+                    $detail->produk?->makeHidden('file_url');
+                });
+                $transaction = $trx;
+            }
+        }
+
+        return Inertia::render('Checkout/Sukses', [
+            'product' => $product,
+            'orderId' => $orderId,
+            'initialTransaction' => $transaction,
+        ]);
+    })->name('checkout.sukses');
 });
 
 Route::get('/pengaturan', function () {
     return redirect()->route('admin.pengaturan');
-});
+})->middleware(['auth', 'admin']);
 
 // Public Catalog Routes
 Route::get('/kursus', function () {
-    $courses = \App\Models\Produk::with('kategori')
-        ->whereHas('kategori', fn($q) => $q->where('nama_kategori', 'Courses'))
+    $courses = Produk::with('kategori')
+        ->whereHas('kategori', fn ($q) => $q->where('nama_kategori', 'Courses'))
         ->latest()
-        ->get();
+        ->get()
+        ->each(fn (Produk $c) => $c->makeHidden('file_url'));
 
     return Inertia::render('Kursus', [
         'initialCourses' => $courses,
@@ -139,7 +452,7 @@ Route::get('/kursus', function () {
 })->name('kursus');
 
 Route::get('/proyek', function () {
-    $portofolios = \App\Models\Portofolio::latest()->get();
+    $portofolios = Portofolio::latest()->get();
 
     return Inertia::render('Proyek', [
         'initialProjects' => $portofolios,
@@ -147,10 +460,11 @@ Route::get('/proyek', function () {
 })->name('proyek');
 
 Route::get('/produk-digital', function () {
-    $products = \App\Models\Produk::with('kategori')
-        ->whereHas('kategori', fn($q) => $q->where('nama_kategori', 'Digital Products'))
+    $products = Produk::with('kategori')
+        ->whereHas('kategori', fn ($q) => $q->where('nama_kategori', 'Digital Products'))
         ->latest()
-        ->get();
+        ->get()
+        ->each(fn (Produk $p) => $p->makeHidden('file_url'));
 
     return Inertia::render('ProdukDigital', [
         'initialProducts' => $products,
@@ -166,12 +480,13 @@ Route::get('/kontak', function () {
 })->name('kontak');
 
 Route::get('/layanan', function () {
-    $services = \App\Models\Produk::with('kategori')
+    $services = Produk::with('kategori')
         ->whereHas('kategori', function ($q) {
-            $q->whereNotIn('nama_kategori', ['Digital Products', 'Courses']);
+            $q->whereNotIn('nama_kategori', ['Digital Products', 'Courses', 'Projects']);
         })
         ->latest()
-        ->get();
+        ->get()
+        ->each(fn (Produk $s) => $s->makeHidden('file_url'));
 
     return Inertia::render('Layanan', [
         'initialServices' => $services,
@@ -182,6 +497,7 @@ Route::get('/layanan', function () {
 Route::get('/alat', function () {
     return Inertia::render('Kalkulator/Index');
 })->name('alat.index');
+
 Route::get('/alat/daya-listrik', function () {
     return Inertia::render('Kalkulator/DayaListrik');
 })->name('alat.daya-listrik');
@@ -189,43 +505,13 @@ Route::get('/alat/daya-listrik', function () {
 Route::get('/alat/plts', function () {
     return Inertia::render('Kalkulator/Plts', [
         'initialEnergi' => (float) request()->query('energi', 7.3),
-        'initialBeban'  => (int) request()->query('beban', 600),
+        'initialBeban' => (int) request()->query('beban', 600),
     ]);
 })->name('alat.plts');
 
 Route::get('/alat/resistor-led', function () {
     return Inertia::render('Kalkulator/ResistorLed');
 })->name('alat.resistor-led');
-
-// Checkout Flow (2 Langkah: Pembayaran QRIS -> Selesai)
-Route::get('/checkout', function () {
-    $productId = request()->query('product_id');
-    return redirect()->route('checkout.qris', $productId ? ['product_id' => $productId] : []);
-})->name('checkout.ringkasan');
-
-Route::get('/checkout/qris', function () {
-    $productId = request()->query('product_id');
-    $product = is_numeric($productId) ? \App\Models\Produk::with('kategori')->find($productId) : null;
-
-    return Inertia::render('Checkout/Qris', [
-        'product' => $product,
-        'midtrans' => [
-            'client_key' => config('midtrans.client_key'),
-            'snap_js_url' => config('midtrans.snap_js_url'),
-            'is_configured' => !empty(config('midtrans.server_key')) && !empty(config('midtrans.client_key')),
-        ],
-    ]);
-})->name('checkout.qris');
-
-Route::get('/checkout/sukses', function () {
-    $productId = request()->query('product_id');
-    $product = is_numeric($productId) ? \App\Models\Produk::with('kategori')->find($productId) : null;
-
-    return Inertia::render('Checkout/Sukses', [
-        'product' => $product,
-        'orderId' => request()->query('order_id'),
-    ]);
-})->name('checkout.sukses');
 
 // Course and Product Detail Routes
 Route::get('/kursus/pengantar-iot', function () {
@@ -236,14 +522,20 @@ Route::get('/kursus/{id}', function ($id) {
     if ($id === 'pengantar-iot') {
         return Inertia::render('Admin/ProdukDetail');
     }
-    $course = is_numeric($id) ? \App\Models\Produk::with('kategori')->find($id) : null;
+    $course = is_numeric($id)
+        ? Produk::with('kategori')->find((int) $id)?->makeHidden('file_url')
+        : null;
+
     return Inertia::render('Admin/ProdukDetail', [
         'course' => $course,
     ]);
 })->name('kursus.show');
 
 Route::get('/produk-digital/{id}', function ($id) {
-    $product = is_numeric($id) ? \App\Models\Produk::with('kategori')->find($id) : null;
+    $product = is_numeric($id)
+        ? Produk::with('kategori')->find((int) $id)?->makeHidden('file_url')
+        : null;
+
     return Inertia::render('ProdukDigital/Detail', [
         'id' => $id,
         'initialProduct' => $product,
@@ -258,8 +550,8 @@ Route::get('/detail-produk', function () {
     return Inertia::render('Admin/ProdukDetail');
 });
 
-// Admin Console Routes
-Route::prefix('admin')->name('admin.')->group(function () {
+// Admin Console Routes (Protected by auth & admin middleware)
+Route::middleware(['auth', 'admin'])->prefix('admin')->name('admin.')->group(function () {
     Route::get('/', function () {
         return redirect()->route('admin.kursus');
     });
@@ -318,6 +610,9 @@ Route::prefix('admin')->name('admin.')->group(function () {
         if ($menu === 'pesanan') {
             return Inertia::render('Admin/Pesanan');
         }
+        if ($menu === 'konsultasi') {
+            return Inertia::render('Admin/Konsultasi');
+        }
         if ($menu === 'prospek') {
             return Inertia::render('Admin/Prospek');
         }
@@ -330,6 +625,7 @@ Route::prefix('admin')->name('admin.')->group(function () {
         if ($menu === 'produk-detail') {
             return Inertia::render('Admin/ProdukDetail');
         }
+
         return redirect()->route('admin.kursus');
     });
 });

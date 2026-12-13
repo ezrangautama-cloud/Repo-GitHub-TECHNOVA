@@ -2,42 +2,39 @@ import React, { useState } from 'react';
 import { Head, usePage } from '@inertiajs/react';
 import PortalLayout from '@/Layouts/PortalLayout';
 
-export default function LayananSaya() {
+export default function LayananSaya({ initialRequests = null }) {
     const { auth } = usePage().props;
     const authUser = auth?.user;
 
-    const [requests, setRequests] = useState([
-        {
-            id: 'REQ-00842',
-            title: 'Konsultasi IoT',
-            subtitle: 'REQ-00842 · Diajukan 16 Mar 2026',
-            status: 'Selesai',
-            statusType: 'success', // 'success' | 'pending'
-            detail: 'Konsultasi perancangan arsitektur IoT MQTT dengan broker cloud dan visualisasi data real-time.',
-            adminResponse: 'Halo! Untuk arsitektur IoT dengan ESP32 dan sensor DHT22, kami menyarankan penggunaan protokol MQTT melalui broker HiveMQ atau EMQX dengan interval pengiriman setiap 5 detik. Gunakan library PubSubClient pada Arduino IDE dan kirim payload dalam format JSON agar mudah ditampilkan pada dasbor real-time.',
-            respondedAt: '16 Mar 2026, 15:30 WIB'
-        },
-        {
-            id: 'REQ-00843',
-            title: 'Pendampingan kalibrasi sensor',
-            subtitle: 'Diskusi kebutuhan dan kendala pembacaan sensor.',
-            status: 'Menunggu balasan',
-            statusType: 'pending',
-            detail: 'Kendala drift pembacaan sensor DHT22 dan kebutuhan kalibrasi presisi dengan probe digital.',
-            adminResponse: null,
-            respondedAt: null
-        },
-        {
-            id: 'REQ-00841',
-            title: 'Konsultasi dasar elektronika',
-            subtitle: 'Tinjauan rangkaian dan panduan langkah berikutnya.',
-            status: 'Selesai',
-            statusType: 'success',
-            detail: 'Evaluasi pemilihan resistor pembagi tegangan dan perlindungan input analog ESP32.',
-            adminResponse: 'Untuk melindungi pin ADC ESP32 (maksimal 3.3V), gunakan rangkaian pembagi tegangan dengan resistor 10kΩ dan 20kΩ serta tambahkan dioda Zener 3.3V secara paralel sebagai pengaman lonjakan tegangan. Pastikan jalur GND antara sumber dan ESP32 terhubung bersama.',
-            respondedAt: '14 Mar 2026, 10:15 WIB'
-        }
-    ]);
+    const mapLeadToCard = (lead) => {
+        const statusLabel = lead.status_label || (
+            lead.status_lead === 'Closed' ? 'Selesai' :
+            lead.status_lead === 'Follow Up' ? 'Dalam tinjauan' :
+            'Menunggu balasan'
+        );
+        const isClosed = lead.status_lead === 'Closed' || Boolean(lead.admin_response);
+        const dateStr = lead.tanggal_pesan || lead.created_at;
+        const formattedDate = dateStr
+            ? new Date(dateStr).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' })
+            : '';
+
+        return {
+            id: lead.kode_permintaan || `REQ-${lead.id}`,
+            title: lead.data_tambahan?.service_name || lead.data_tambahan?.jenis_pertanyaan || lead.tipe_konsultasi || 'Permintaan Layanan',
+            subtitle: `${lead.kode_permintaan || `REQ-${lead.id}`}${formattedDate ? ` · Diajukan ${formattedDate}` : ''}`,
+            status: statusLabel,
+            statusType: isClosed ? 'success' : 'pending',
+            detail: lead.pesan || '',
+            adminResponse: lead.admin_response || null,
+            respondedAt: lead.responded_at
+                ? new Date(lead.responded_at).toLocaleString('id-ID', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) + ' WIB'
+                : null,
+        };
+    };
+
+    const [requests, setRequests] = useState(() =>
+        Array.isArray(initialRequests) ? initialRequests.map(mapLeadToCard) : []
+    );
 
     const [modalOpen, setModalOpen] = useState(false);
     const [selectedRequest, setSelectedRequest] = useState(null);
@@ -59,6 +56,17 @@ export default function LayananSaya() {
         email: authUser?.email || ''
     });
 
+    const loadMyServices = () => {
+        fetch('/api/my-services', { headers: { Accept: 'application/json' } })
+            .then((res) => (res.ok ? res.json() : null))
+            .then((json) => {
+                if (Array.isArray(json?.data)) {
+                    setRequests(json.data.map(mapLeadToCard));
+                }
+            })
+            .catch(() => {});
+    };
+
     React.useEffect(() => {
         fetch('/api/services')
             .then((res) => (res.ok ? res.json() : null))
@@ -71,6 +79,10 @@ export default function LayananSaya() {
                 }
             })
             .catch(() => {});
+
+        if (!Array.isArray(initialRequests)) {
+            loadMyServices();
+        }
     }, []);
 
     const showToast = (msg) => {
@@ -87,14 +99,17 @@ export default function LayananSaya() {
 
         setIsSubmitting(true);
         try {
+            const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
             const res = await fetch('/api/services/request', {
                 method: 'POST',
                 headers: {
                     'Content-Type': 'application/json',
                     Accept: 'application/json',
+                    'X-CSRF-TOKEN': csrfToken,
                 },
                 body: JSON.stringify({
                     tipe: formData.tipe,
+                    nama: authUser?.name || 'Pengguna Website',
                     deskripsi: formData.deskripsi,
                     email: formData.email,
                     whatsapp: formData.whatsapp,
@@ -103,40 +118,25 @@ export default function LayananSaya() {
 
             const json = await res.json();
             const createdData = json?.data;
-            const newReqId = createdData?.id || `REQ-0084${requests.length + 2}`;
+            const newReqId = createdData?.id || `REQ-${Date.now()}`;
 
             const newReq = {
                 id: newReqId,
                 title: formData.tipe,
-                subtitle: `Diajukan hari ini · ${new Date().toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' })}`,
+                subtitle: `${newReqId} · Diajukan hari ini`,
                 status: 'Menunggu balasan',
                 statusType: 'pending',
                 detail: formData.deskripsi,
                 adminResponse: null,
-                respondedAt: null
+                respondedAt: null,
             };
 
-            setRequests([newReq, ...requests]);
+            setRequests((prev) => [newReq, ...prev]);
             setModalOpen(false);
             setFormData({ ...formData, deskripsi: '' });
-            showToast(`Permintaan layanan #${newReqId} berhasil diajukan! Tim TECHNOVA akan segera menghubungi Anda.`);
+            showToast(`Permintaan layanan ${newReqId} berhasil diajukan! Tim TECHNOVA akan segera menghubungi Anda.`);
         } catch {
-            // Local fallback
-            const fallbackId = `REQ-0084${requests.length + 2}`;
-            const newReq = {
-                id: fallbackId,
-                title: formData.tipe,
-                subtitle: `Diajukan hari ini · ${new Date().toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' })}`,
-                status: 'Menunggu balasan',
-                statusType: 'pending',
-                detail: formData.deskripsi,
-                adminResponse: null,
-                respondedAt: null
-            };
-            setRequests([newReq, ...requests]);
-            setModalOpen(false);
-            setFormData({ ...formData, deskripsi: '' });
-            showToast(`Permintaan layanan #${fallbackId} berhasil disimpan.`);
+            showToast('Gagal mengirim permintaan layanan. Silakan coba lagi.');
         } finally {
             setIsSubmitting(false);
         }
@@ -353,7 +353,7 @@ export default function LayananSaya() {
 
                 {/* Service Request List Items */}
                 <div className="divide-y divide-slate-100">
-                    {requests.map((item, idx) => (
+                    {requests.length > 0 ? requests.map((item, idx) => (
                         <div
                             key={idx}
                             onClick={() => setSelectedRequest(item)}
@@ -414,7 +414,12 @@ export default function LayananSaya() {
                                 )}
                             </div>
                         </div>
-                    ))}
+                    )) : (
+                        <div className="p-10 text-center">
+                            <p className="text-sm font-bold text-slate-800 mb-1">Belum ada permintaan layanan tercatat.</p>
+                            <p className="text-xs text-slate-500">Klik tombol "Ajukan Layanan" untuk berkonsultasi dengan tim teknisi TECHNOVA.</p>
+                        </div>
+                    )}
                 </div>
             </div>
 

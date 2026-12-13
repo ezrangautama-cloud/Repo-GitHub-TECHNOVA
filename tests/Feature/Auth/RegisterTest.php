@@ -2,8 +2,11 @@
 
 namespace Tests\Feature\Auth;
 
+use App\Models\User;
+use App\Notifications\VerifyEmailNotification;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Notification;
 use Tests\TestCase;
 
 class RegisterTest extends TestCase
@@ -26,6 +29,8 @@ class RegisterTest extends TestCase
 
     public function test_user_can_register_via_web_form(): void
     {
+        Notification::fake();
+
         $response = $this->post('/register', [
             'name' => 'Budi Santoso',
             'email' => 'budi.santoso@technova.id',
@@ -34,16 +39,18 @@ class RegisterTest extends TestCase
             'password_confirmation' => 'password123',
         ]);
 
-        $response->assertRedirect(route('dashboard'));
+        $response->assertRedirect(route('verification.notice'));
 
         $this->assertDatabaseHas('users', [
             'name' => 'Budi Santoso',
             'email' => 'budi.santoso@technova.id',
             'role' => 'Customer',
+            'email_verified_at' => null,
         ]);
 
         $this->assertTrue(Auth::check());
         $this->assertEquals('budi.santoso@technova.id', Auth::user()->email);
+        Notification::assertSentTo(Auth::user(), VerifyEmailNotification::class);
     }
 
     public function test_landing_page_shares_authenticated_user_via_inertia_middleware(): void
@@ -55,7 +62,7 @@ class RegisterTest extends TestCase
             ->where('auth.user', null)
         );
 
-        $user = \App\Models\User::create([
+        $user = User::create([
             'name' => 'Salwa Test',
             'email' => 'salwa.test@technova.id',
             'password' => bcrypt('password123'),

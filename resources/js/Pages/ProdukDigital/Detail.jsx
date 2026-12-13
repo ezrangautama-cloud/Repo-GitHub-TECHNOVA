@@ -29,7 +29,7 @@ export default function Detail({ id = null, initialProduct = null }) {
     const displayProduct = product || {
         id: 1,
         nama_produk: 'Modul Praktikum IoT ESP32 (Jobsheet & Skematik)',
-        level: 'BEGINNER, INTERMEDIATE',
+        level: 'Menengah',
         format: 'PDF + Code (ZIP)',
         deskripsi: 'Kumpulan 12 modul jobsheet praktikum IoT lengkap dengan skematik Fritzing, diagram pengkabelan, dan source code Arduino IDE siap pakai.',
         harga: 49000,

@@ -7,6 +7,37 @@ use Illuminate\Database\Eloquent\Builder;
 class LevelNormalizer
 {
     /**
+     * Canonical level tags used across TECHNOVA products and portfolios.
+     *
+     * @var array<int, string>
+     */
+    public const CANONICAL_LEVELS = ['Pemula', 'Menengah', 'Lanjutan'];
+
+    /**
+     * Normalize an incoming level string into canonical Indonesian level tags.
+     */
+    public static function normalize(?string $level): ?string
+    {
+        if ($level === null) {
+            return null;
+        }
+
+        $trimmed = trim($level);
+        if ($trimmed === '') {
+            return null;
+        }
+
+        $lower = strtolower($trimmed);
+
+        return match ($lower) {
+            'pemula', 'beginner' => 'Pemula',
+            'menengah', 'intermediate', 'beginner, intermediate' => 'Menengah',
+            'lanjutan', 'advanced', 'intermediate, advanced' => 'Lanjutan',
+            default => $trimmed,
+        };
+    }
+
+    /**
      * Expand a level query string into bilingual search terms (Indonesian & English).
      *
      * @return array<int, string>

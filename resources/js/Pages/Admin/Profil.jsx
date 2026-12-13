@@ -1,25 +1,41 @@
 import React, { useState } from 'react';
-import { Head, Link } from '@inertiajs/react';
+import { Head, Link, usePage } from '@inertiajs/react';
+import AdminLayout from '@/Layouts/AdminLayout';
 import PortalLayout from '@/Layouts/PortalLayout';
 
-export default function Profil() {
-    // User profile state so user can edit and see live changes
+export default function Profil({ profileStats = null }) {
+    const { auth } = usePage().props;
+    const authUser = auth?.user;
+    const isAdmin = authUser?.role === 'Admin';
+    const Layout = isAdmin ? AdminLayout : PortalLayout;
+
+    // User profile state initialized from authenticated user
     const [profile, setProfile] = useState({
-        name: 'Jaa Nurul',
-        role: 'Peserta',
+        name: authUser?.name || 'Pengguna TECHNOVA',
+        role: authUser?.role || 'Peserta',
         track: 'Jalur Teknik',
-        subRole: 'Peserta IoT & Instrumentasi',
-        completion: '86%',
-        bio: 'Membangun sistem sensor praktis dan belajar mendokumentasikan keputusan teknik dengan jelas.',
-        longBio: 'Pelajar elektronika dan energi yang berfokus pada integrasi sensor andal, dasbor IoT, dan solusi lapangan terdokumentasi.',
-        location: 'Bandung, Indonesia',
-        joinedDate: 'Bergabung Jan 2025',
-        memberId: 'TN-LRN-24817',
+        subRole: isAdmin ? 'Administrator TECHNOVA' : 'Peserta Belajar',
+        completion: authUser?.has_verified_email ? 'TERVERIFIKASI' : 'MENUNGGU VERIFIKASI',
+        bio: isAdmin
+            ? 'Mengelola kursus, produk digital, proyek teknik, transaksi, dan layanan konsultasi.'
+            : 'Membangun sistem sensor praktis dan mempelajari rekayasa IoT, elektronika, dan energi terbarukan.',
+        longBio: 'Anggota terdaftar platform TECHNOVA Engineering Studio & Academy.',
+        location: 'Indonesia',
+        joinedDate: authUser?.email_verified_at ? 'Akun terverifikasi' : 'Belum terverifikasi',
+        memberId: authUser?.id ? `TN-${String(authUser.id).padStart(4, '0')}` : 'TN-0001',
         studyTrack: 'IoT & Instrumentasi',
-        experience: 'Menengah',
-        email: 'jaa.nurul@example.com',
-        phone: '+62 812 8844 2109'
+        experience: 'Pemula - Lanjutan',
+        email: authUser?.email || '-',
+        phone: authUser?.no_whatsapp || '-',
     });
+
+    const initials = (profile.name || 'U')
+        .split(' ')
+        .filter(Boolean)
+        .map((w) => w[0])
+        .join('')
+        .slice(0, 2)
+        .toUpperCase();
 
     const [isEditModalOpen, setIsEditModalOpen] = useState(false);
     const [editFormData, setEditFormData] = useState({ ...profile });
@@ -28,53 +44,29 @@ export default function Profil() {
 
     const stats = [
         {
-            key: 'selesai',
-            label: 'SELESAI',
-            value: '12',
-            unit: 'Kursus',
+            key: 'unlocked',
+            label: 'KONTEN TERBUKA',
+            value: String(profileStats?.unlocked_count ?? 0),
+            unit: 'Kursus & Produk',
             highlight: true,
-            unitColor: 'text-emerald-700'
+            unitColor: 'text-emerald-700',
         },
         {
-            key: 'aktif',
-            label: 'AKTIF',
-            value: '4',
-            unit: 'Kursus',
+            key: 'transactions',
+            label: 'TRANSAKSI',
+            value: String(profileStats?.transactions_count ?? 0),
+            unit: 'Pesanan Tercatat',
             highlight: false,
-            unitColor: 'text-cyan-600'
-        },
-        {
-            key: 'sertifikat',
-            label: 'SERTIFIKAT',
-            value: '6',
-            unit: 'Diterbitkan',
-            highlight: false,
-            unitColor: 'text-slate-500'
-        },
-        {
-            key: 'waktu_belajar',
-            label: 'WAKTU BELAJAR',
-            value: '98 jam',
-            unit: 'Total',
-            highlight: false,
-            unitColor: 'text-cyan-600'
-        },
-        {
-            key: 'proyek',
-            label: 'PROYEK',
-            value: '2.4k',
-            unit: 'Poin',
-            highlight: false,
-            unitColor: 'text-cyan-600'
+            unitColor: 'text-cyan-600',
         },
         {
             key: 'permintaan_layanan',
             label: 'PERMINTAAN LAYANAN',
-            value: '5',
-            unit: 'Selesai',
+            value: String(profileStats?.service_requests_count ?? 0),
+            unit: 'Tercatat',
             highlight: false,
-            unitColor: 'text-cyan-600'
-        }
+            unitColor: 'text-cyan-600',
+        },
     ];
 
     const certificates = [
@@ -110,8 +102,8 @@ export default function Profil() {
     };
 
     return (
-        <PortalLayout activeMenu="profil" user={profile}>
-            <Head title="Profil Peserta - TECHNOVA" />
+        <Layout activeMenu="profil" user={profile}>
+            <Head title={isAdmin ? 'Profil Admin - TECHNOVA' : 'Profil Peserta - TECHNOVA'} />
 
             {/* Notification Toast */}
             {toastMessage && (
@@ -134,14 +126,14 @@ export default function Profil() {
 
                 {/* Top Right Action Button */}
                 <Link
-                    href="/admin/pengaturan"
+                    href={isAdmin ? '/admin/pengaturan' : '/kursus-saya'}
                     className="inline-flex items-center gap-2.5 bg-[#07172B] hover:bg-[#0B213E] text-white px-4 py-2.5 rounded-xl border border-slate-800 transition shadow-xs group self-start md:self-auto"
                 >
                     <span className="text-[10px] font-extrabold text-[#00F0FF] uppercase tracking-wider">
                         LANGKAH BERIKUTNYA
                     </span>
                     <span className="text-xs font-semibold text-slate-200">
-                        Buka Pengaturan untuk mengelola preferensi
+                        {isAdmin ? 'Buka Pengaturan untuk mengelola preferensi' : 'Lanjutkan belajar di Kursus Saya'}
                     </span>
                     <span className="text-cyan-400 text-sm font-bold group-hover:translate-x-0.5 transition-transform">
                         &rarr;
@@ -159,7 +151,7 @@ export default function Profil() {
                             {/* Avatar & Title Row */}
                             <div className="flex items-start gap-4">
                                 <div className="w-14 h-14 rounded-full bg-[#00F0FF] shrink-0 flex items-center justify-center shadow-[0_0_15px_rgba(0,240,255,0.4)]">
-                                    <span className="text-[#061426] font-black text-xl">JN</span>
+                                    <span className="text-[#061426] font-black text-xl">{initials}</span>
                                 </div>
                                 <div className="min-w-0 flex-1">
                                     <h2 className="text-lg font-bold text-white leading-tight truncate">
@@ -497,6 +489,6 @@ export default function Profil() {
                     </div>
                 </div>
             )}
-        </PortalLayout>
+        </Layout>
     );
 }

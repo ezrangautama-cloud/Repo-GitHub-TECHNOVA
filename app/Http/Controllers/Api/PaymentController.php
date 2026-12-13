@@ -38,13 +38,30 @@ class PaymentController extends Controller
             ], 401);
         }
 
+        if (! $user->hasVerifiedEmail()) {
+            return response()->json([
+                'message' => 'Email Anda belum diverifikasi. Silakan verifikasi email terlebih dahulu sebelum melakukan checkout.',
+            ], 403);
+        }
+
         $productIds = $request->getProductIds();
         $products = Produk::with('kategori')->whereIn('id', $productIds)->get();
 
-        if ($products->isEmpty()) {
+        if ($products->isEmpty() || $products->count() !== count($productIds)) {
             return response()->json([
                 'message' => 'Produk yang dipilih tidak ditemukan.',
             ], 404);
+        }
+
+        $purchasableCategories = ['Courses', 'Digital Products', 'Projects'];
+        $hasNonPurchasable = $products->contains(
+            fn (Produk $product): bool => ! in_array($product->kategori?->nama_kategori, $purchasableCategories, true)
+        );
+
+        if ($hasNonPurchasable) {
+            return response()->json([
+                'message' => 'Item yang dipilih bukan produk/kursus yang dapat dibeli melalui checkout. Gunakan formulir konsultasi layanan.',
+            ], 422);
         }
 
         $alreadyUnlockedIds = $user->aksesProduks()
@@ -174,12 +191,25 @@ class PaymentController extends Controller
             ], 401);
         }
 
+        if (! $user->hasVerifiedEmail()) {
+            return response()->json([
+                'message' => 'Email Anda belum diverifikasi. Silakan verifikasi email terlebih dahulu.',
+            ], 403);
+        }
+
         $product = Produk::with('kategori')->find($id);
 
         if ($product === null) {
             return response()->json([
                 'message' => 'Konten tidak ditemukan.',
             ], 404);
+        }
+
+        $purchasableCategories = ['Courses', 'Digital Products', 'Projects'];
+        if (! in_array($product->kategori?->nama_kategori, $purchasableCategories, true)) {
+            return response()->json([
+                'message' => 'Kategori item ini merupakan layanan konsultasi dan tidak dapat diklaim sebagai konten.',
+            ], 422);
         }
 
         if ((float) $product->harga > 0) {

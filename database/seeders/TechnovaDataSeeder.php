@@ -99,7 +99,7 @@ class TechnovaDataSeeder extends Seeder
             [
                 'id_kategori' => $katCourses->id,
                 'nama_produk' => 'Electronics Fundamentals',
-                'level' => 'BEGINNER',
+                'level' => 'Pemula',
                 'format' => 'Video + PDF',
                 'deskripsi' => 'Dasar-dasar komponen elektronika, analisis rangkaian listrik, dan teknik pengukuran instrumen praktis.',
                 'harga' => 99000,
@@ -108,7 +108,7 @@ class TechnovaDataSeeder extends Seeder
             [
                 'id_kategori' => $katCourses->id,
                 'nama_produk' => 'ESP32 for IoT',
-                'level' => 'BEGINNER, INTERMEDIATE',
+                'level' => 'Menengah',
                 'format' => 'Video + Project',
                 'deskripsi' => 'Pemrograman mikrokontroler ESP32, integrasi sensor digital/analog, protokol MQTT, dan dashboard cloud.',
                 'manfaat' => [
@@ -128,7 +128,7 @@ class TechnovaDataSeeder extends Seeder
             [
                 'id_kategori' => $katCourses->id,
                 'nama_produk' => 'IoT Monitoring System',
-                'level' => 'INTERMEDIATE',
+                'level' => 'Menengah',
                 'format' => 'Video + Project',
                 'deskripsi' => 'Arsitektur end-to-end monitoring sistem industri secara real-time dengan database time-series.',
                 'harga' => 199000,
@@ -137,7 +137,7 @@ class TechnovaDataSeeder extends Seeder
             [
                 'id_kategori' => $katCourses->id,
                 'nama_produk' => 'Solar PV Fundamentals',
-                'level' => 'BEGINNER',
+                'level' => 'Pemula',
                 'format' => 'Video + Workbook',
                 'deskripsi' => 'Prinsip kerja sel surya, perhitungan beban listrik, dimensi panel, solar charge controller, dan baterai.',
                 'harga' => 149000,
@@ -263,7 +263,7 @@ class TechnovaDataSeeder extends Seeder
             [
                 'id_kategori' => $katDigital->id,
                 'nama_produk' => 'Modul Praktikum IoT ESP32 (Jobsheet & Skematik)',
-                'level' => 'BEGINNER, INTERMEDIATE',
+                'level' => 'Menengah',
                 'format' => 'PDF + Code (ZIP)',
                 'deskripsi' => 'Kumpulan 12 modul jobsheet praktikum IoT lengkap dengan skematik Fritzing, diagram pengkabelan, dan source code Arduino IDE siap pakai.',
                 'harga' => 49000,
@@ -272,7 +272,7 @@ class TechnovaDataSeeder extends Seeder
             [
                 'id_kategori' => $katDigital->id,
                 'nama_produk' => 'Template Simulasi Sistem Kendali & DAQ (MATLAB / Simulink)',
-                'level' => 'INTERMEDIATE',
+                'level' => 'Menengah',
                 'format' => 'Simulink Model (.slx) + Guide (PDF)',
                 'deskripsi' => 'Model simulasi akuisisi data dan kendali PID untuk sistem instrumentasi industri, pemodelan filter digital, dan kalibrasi sensor.',
                 'harga' => 75000,
@@ -281,7 +281,7 @@ class TechnovaDataSeeder extends Seeder
             [
                 'id_kategori' => $katDigital->id,
                 'nama_produk' => 'Jobsheet Praktikum Instrumentasi & Sensor Presisi',
-                'level' => 'INTERMEDIATE, ADVANCED',
+                'level' => 'Lanjutan',
                 'format' => 'PDF + Datasheet',
                 'deskripsi' => 'Panduan laboratorium untuk eksperimen penguat sinyal instrumentasi (INA128), pengkondisi sinyal jembatan Wheatstone, dan kalibrasi presisi.',
                 'harga' => 59000,
@@ -290,7 +290,7 @@ class TechnovaDataSeeder extends Seeder
             [
                 'id_kategori' => $katDigital->id,
                 'nama_produk' => 'Schematic & Gerber Files: Smart Energy Meter PLTS',
-                'level' => 'ADVANCED',
+                'level' => 'Lanjutan',
                 'format' => 'Eagle / EasyEDA / Gerber (ZIP)',
                 'deskripsi' => 'Desain PCB 2-layer siap fabrikasi untuk modul monitoring daya listrik AC/DC dengan sensor PZEM-004T dan antarmuka komunikasi LoRa/WiFi.',
                 'harga' => 89000,

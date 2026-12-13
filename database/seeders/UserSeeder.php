@@ -14,7 +14,7 @@ class UserSeeder extends Seeder
     public function run(): void
     {
         // Admin
-        User::updateOrCreate(
+        $admin = User::updateOrCreate(
             ['email' => 'admin@technova.id'],
             [
                 'name' => 'Admin Technova',
@@ -23,9 +23,12 @@ class UserSeeder extends Seeder
                 'no_whatsapp' => '081234567890',
             ]
         );
+        if (! $admin->hasVerifiedEmail()) {
+            $admin->forceFill(['email_verified_at' => now()])->save();
+        }
 
         // Customer
-        User::updateOrCreate(
+        $customer = User::updateOrCreate(
             ['email' => 'user@technova.id'],
             [
                 'name' => 'Mahasiswa Teknik',
@@ -34,5 +37,8 @@ class UserSeeder extends Seeder
                 'no_whatsapp' => '089876543210',
             ]
         );
+        if (! $customer->hasVerifiedEmail()) {
+            $customer->forceFill(['email_verified_at' => now()])->save();
+        }
     }
 }
