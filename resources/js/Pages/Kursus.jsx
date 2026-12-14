@@ -3,6 +3,7 @@ import { Head, Link } from '@inertiajs/react';
 import Navbar from '@/Components/Navbar';
 import Footer from '@/Components/Footer';
 import HardwareIllustration from '@/Components/HardwareIllustration';
+import { formatLevelLabel } from '@/utils/formatLevel';
 
 const FALLBACK_COURSES = [
     {
@@ -47,15 +48,19 @@ export default function Kursus({ initialCourses = null }) {
     const [selectedLevel, setSelectedLevel] = useState('Semua kursus');
     const [searchQuery, setSearchQuery] = useState('');
 
-    const mapCourseData = (item) => ({
-        id: item.id,
-        nama: item.nama_produk || item.nama,
-        tingkat: (item.level || item.tingkat || 'PEMULA').toUpperCase(),
-        harga: typeof item.harga === 'number' ? `Rp ${Number(item.harga).toLocaleString('id-ID')}` : (item.harga || 'Rp 0'),
-        meta: item.meta || `${(item.level || 'PEMULA').toUpperCase()} · ${(item.format || 'Video + Proyek')}`,
-        deskripsi: item.deskripsi || '',
-        href: item.id ? `/kursus/${item.id}` : '/kursus/pengantar-iot'
-    });
+    const mapCourseData = (item) => {
+        const localizedLevel = formatLevelLabel(item.level || item.tingkat, 'Pemula');
+
+        return {
+            id: item.id,
+            nama: item.nama_produk || item.nama,
+            tingkat: localizedLevel.toUpperCase(),
+            harga: typeof item.harga === 'number' ? `Rp ${Number(item.harga).toLocaleString('id-ID')}` : (item.harga || 'Rp 0'),
+            meta: item.meta || `${localizedLevel.toUpperCase()} · ${(item.format || 'Video + Proyek')}`,
+            deskripsi: item.deskripsi || '',
+            href: item.id ? `/kursus/${item.id}` : '/kursus/pengantar-iot'
+        };
+    };
 
     const [courses, setCourses] = useState(() => {
         if (Array.isArray(initialCourses) && initialCourses.length > 0) {
@@ -82,7 +87,9 @@ export default function Kursus({ initialCourses = null }) {
     const filteredCourses = courses.filter((item) => {
         const matchesSearch = item.nama.toLowerCase().includes(searchQuery.toLowerCase()) ||
                               item.deskripsi.toLowerCase().includes(searchQuery.toLowerCase());
-        const matchesLevel = selectedLevel === 'Semua kursus' || item.tingkat.toLowerCase() === selectedLevel.toLowerCase();
+        const matchesLevel =
+            selectedLevel === 'Semua kursus' ||
+            item.tingkat.toLowerCase().includes(selectedLevel.toLowerCase());
         return matchesSearch && matchesLevel;
     });
 
@@ -152,7 +159,7 @@ export default function Kursus({ initialCourses = null }) {
                 <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-4 mb-8">
                     {/* Level Pills */}
                     <div className="flex flex-wrap items-center gap-2">
-                        {['Semua kursus', 'Pemula', 'Menengah', 'Lanjutan'].map((lvl) => {
+                        {['Semua kursus', 'Pemula', 'Menengah', 'Lanjut'].map((lvl) => {
                             const isActive = selectedLevel === lvl;
                             return (
                                 <button
@@ -238,10 +245,18 @@ export default function Kursus({ initialCourses = null }) {
                             <div className="mt-5 pt-4 border-t border-slate-100">
                                 <Link
                                     href={item.href}
-                                    className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-900 group-hover:text-cyan-600 transition"
+                                    className="w-full flex items-center justify-between text-xs font-bold text-slate-900 group-hover:text-cyan-600 transition"
                                 >
                                     <span>Lihat kursus</span>
-                                    <span>&mdash;</span>
+                                    <svg
+                                        className="w-4 h-4 shrink-0 transition-transform group-hover:translate-x-0.5"
+                                        fill="none"
+                                        stroke="currentColor"
+                                        strokeWidth="2.2"
+                                        viewBox="0 0 24 24"
+                                    >
+                                        <path strokeLinecap="round" strokeLinejoin="round" d="M9 5l7 7-7 7" />
+                                    </svg>
                                 </Link>
                             </div>
                         </div>

@@ -20,6 +20,7 @@ class Produk extends Model
         'harga',
         'file_url',
         'thumbnail_url',
+        'pdf_url',
     ];
 
     /**

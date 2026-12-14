@@ -334,7 +334,7 @@ export default function ProdukDetail({ course = null }) {
                                     }`}
                                 >
                                     {!isFree
-                                        ? 'Beli Kursus — Lanjut ke Pembayaran'
+                                        ? 'Beli Kursus'
                                         : enrolled
                                           ? 'Materi Terbuka ✓'
                                           : 'Akses'}

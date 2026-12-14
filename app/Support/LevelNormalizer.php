@@ -49,7 +49,7 @@ class LevelNormalizer
         return match ($normalized) {
             'pemula', 'beginner' => ['Pemula', 'BEGINNER'],
             'menengah', 'intermediate' => ['Menengah', 'INTERMEDIATE'],
-            'lanjutan', 'advanced' => ['Lanjutan', 'ADVANCED'],
+            'lanjut', 'lanjutan', 'advanced' => ['Lanjut', 'Lanjutan', 'ADVANCED'],
             default => [trim($level)],
         };
     }

@@ -1,14 +1,28 @@
-import React, { useState } from 'react';
-import { Head, Link } from '@inertiajs/react';
+import React, { useEffect, useState } from 'react';
+import { Head, Link, usePage } from '@inertiajs/react';
 import AdminLayout from '@/Layouts/AdminLayout';
+import FilterDropdown from '@/Components/FilterDropdown';
+import TablePagination from '@/Components/TablePagination';
+import { formatLevelLabel } from '@/utils/formatLevel';
+
+const ITEMS_PER_PAGE = 10;
 
 export default function Kursus() {
+    const { flash } = usePage().props;
     const [searchQuery, setSearchQuery] = useState('');
     const [levelFilter, setLevelFilter] = useState('Semua tingkat');
-    const [isAddModalOpen, setIsAddModalOpen] = useState(false);
+    const [currentPage, setCurrentPage] = useState(1);
     const [editItem, setEditItem] = useState(null);
     const [imagePreview, setImagePreview] = useState(null);
-    const [toastMessage, setToastMessage] = useState('');
+    const [toastMessage, setToastMessage] = useState(flash?.success || '');
+
+    useEffect(() => {
+        if (flash?.success) {
+            setToastMessage(flash.success);
+            const timer = setTimeout(() => setToastMessage(''), 3500);
+            return () => clearTimeout(timer);
+        }
+    }, [flash?.success]);
 
     const initialCourses = [
         {
@@ -38,7 +52,7 @@ export default function Kursus() {
         {
             id: 5,
             nama: 'Praktikum Integrasi Sensor',
-            tingkat: 'Lanjutan',
+            tingkat: 'Lanjut',
             harga: 'Rp 229.000',
         },
         {
@@ -60,7 +74,7 @@ export default function Kursus() {
                         json.data.map((c) => ({
                             id: c.id,
                             nama: c.nama_produk,
-                            tingkat: c.level || 'Pemula',
+                            tingkat: formatLevelLabel(c.level, 'Pemula'),
                             harga: typeof c.harga === 'number' ? `Rp ${Number(c.harga).toLocaleString('id-ID')}` : (c.harga || 'Rp 0'),
                             deskripsi: c.deskripsi || '',
                             gambar: c.thumbnail_url || '',
@@ -73,9 +87,22 @@ export default function Kursus() {
 
     const filteredCourses = courses.filter((item) => {
         const matchesSearch = item.nama.toLowerCase().includes(searchQuery.toLowerCase());
-        const matchesLevel = levelFilter === 'Semua tingkat' || item.tingkat.toLowerCase() === levelFilter.toLowerCase();
+        const matchesLevel =
+            levelFilter === 'Semua tingkat' ||
+            item.tingkat.toLowerCase().includes(levelFilter.toLowerCase());
         return matchesSearch && matchesLevel;
     });
+
+    const totalPages = Math.max(1, Math.ceil(filteredCourses.length / ITEMS_PER_PAGE));
+    const safePage = Math.min(currentPage, totalPages);
+    const paginatedCourses = filteredCourses.slice(
+        (safePage - 1) * ITEMS_PER_PAGE,
+        safePage * ITEMS_PER_PAGE
+    );
+
+    useEffect(() => {
+        setCurrentPage(1);
+    }, [searchQuery, levelFilter]);
 
     const showToast = (msg) => {
         setToastMessage(msg);
@@ -94,25 +121,6 @@ export default function Kursus() {
         if (file) {
             setImagePreview(URL.createObjectURL(file));
         }
-    };
-
-    const handleCreateCourse = (e) => {
-        e.preventDefault();
-        const formData = new FormData(e.target);
-        const file = formData.get('gambar_file');
-        const gambarUrl = file && file.size > 0 ? URL.createObjectURL(file) : (formData.get('gambar_url') || '');
-        const newCourse = {
-            id: courses.length + 1,
-            nama: formData.get('nama') || 'Kursus Baru',
-            tingkat: formData.get('tingkat') || 'Pemula',
-            harga: formData.get('harga') || 'Rp 149.000',
-            deskripsi: formData.get('deskripsi') || '',
-            gambar: gambarUrl,
-        };
-        setCourses([newCourse, ...courses]);
-        setIsAddModalOpen(false);
-        setImagePreview(null);
-        showToast(`Kursus "${newCourse.nama}" berhasil ditambahkan!`);
     };
 
     const handleUpdateCourse = (e) => {
@@ -164,13 +172,13 @@ export default function Kursus() {
                     </p>
                 </div>
 
-                <button
-                    onClick={() => setIsAddModalOpen(true)}
+                <Link
+                    href="/admin/kursus/tambah"
                     className="inline-flex items-center justify-center gap-1.5 bg-[#00F0FF] hover:bg-cyan-300 text-[#061426] font-bold px-4 py-2.5 rounded-xl text-xs transition shadow-xs cursor-pointer self-start md:self-auto active:scale-95"
                 >
                     <span className="text-sm font-bold leading-none">+</span>
                     <span>Tambah kursus</span>
-                </button>
+                </Link>
             </div>
 
             {/* Metric Card 1: TOTAL KURSUS */}
@@ -207,23 +215,16 @@ export default function Kursus() {
                 {/* Right Filter Actions */}
                 <div className="flex items-center gap-2.5 self-end sm:self-auto">
                     {/* Level Select Dropdown */}
-                    <div className="relative">
-                        <select
-                            value={levelFilter}
-                            onChange={(e) => setLevelFilter(e.target.value)}
-                            className="appearance-none bg-white border border-slate-200 rounded-xl px-4 py-2.5 pr-9 text-xs font-bold text-slate-700 shadow-xs focus:outline-none focus:ring-2 focus:ring-cyan-400/40 cursor-pointer transition hover:border-slate-300"
-                        >
-                            <option value="Semua tingkat">Semua tingkat</option>
-                            <option value="Pemula">Pemula</option>
-                            <option value="Menengah">Menengah</option>
-                            <option value="Lanjutan">Lanjutan</option>
-                        </select>
-                        <span className="absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none text-slate-400">
-                            <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
-                                <path strokeLinecap="round" strokeLinejoin="round" d="M19 9l-7 7-7-7" />
-                            </svg>
-                        </span>
-                    </div>
+                    <FilterDropdown
+                        value={levelFilter}
+                        onChange={setLevelFilter}
+                        options={[
+                            { value: 'Semua tingkat', label: 'Semua tingkat' },
+                            { value: 'Pemula', label: 'Pemula' },
+                            { value: 'Menengah', label: 'Menengah' },
+                            { value: 'Lanjut', label: 'Lanjut' },
+                        ]}
+                    />
 
                     {/* Filter Button */}
                     <button
@@ -255,7 +256,7 @@ export default function Kursus() {
                         </p>
                     </div>
                     <span className="text-[10px] font-bold tracking-wider text-cyan-600 uppercase self-start sm:self-auto">
-                        6 DATA DITAMPILKAN
+                        {paginatedCourses.length} DARI {filteredCourses.length} DATA DITAMPILKAN
                     </span>
                 </div>
 
@@ -271,8 +272,8 @@ export default function Kursus() {
                             </tr>
                         </thead>
                         <tbody className="divide-y divide-slate-100 text-xs">
-                            {filteredCourses.length > 0 ? (
-                                filteredCourses.map((item) => (
+                            {paginatedCourses.length > 0 ? (
+                                paginatedCourses.map((item) => (
                                     <tr key={item.id} className="hover:bg-slate-50/60 transition group">
                                         <td className="py-4 px-4 font-bold text-slate-900">
                                             <Link 
@@ -290,12 +291,12 @@ export default function Kursus() {
                                         </td>
                                         <td className="py-4 px-4 text-right">
                                             <div className="flex items-center justify-end gap-2">
-                                                <button
-                                                    onClick={() => setEditItem(item)}
+                                                <Link
+                                                    href={`/admin/kursus/${item.id}/edit`}
                                                     className="bg-[#D4EDE6] hover:bg-[#c2e7dc] text-[#061426] font-bold px-3 py-1 rounded-lg text-xs transition cursor-pointer shadow-2xs"
                                                 >
                                                     Edit
-                                                </button>
+                                                </Link>
                                                 <button
                                                     onClick={() => handleDelete(item.id, item.nama)}
                                                     className="bg-[#FEE2E2] hover:bg-[#fcd0d0] text-[#991B1B] font-bold px-3 py-1 rounded-lg text-xs transition cursor-pointer shadow-2xs"
@@ -316,6 +317,13 @@ export default function Kursus() {
                         </tbody>
                     </table>
                 </div>
+
+                <TablePagination
+                    currentPage={safePage}
+                    totalItems={filteredCourses.length}
+                    perPage={ITEMS_PER_PAGE}
+                    onPageChange={setCurrentPage}
+                />
             </div>
 
             {/* Bottom Card: consultation */}
@@ -327,117 +335,6 @@ export default function Kursus() {
                     3
                 </div>
             </div>
-
-            {/* ===================== MODAL TAMBAH KURSUS ===================== */}
-            {isAddModalOpen && (
-                <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs animate-fade-in">
-                    <div className="bg-white rounded-2xl w-full max-w-lg shadow-2xl border border-slate-200 overflow-hidden">
-                        <div className="px-6 py-4 border-b border-slate-100 flex items-center justify-between">
-                            <h3 className="text-base font-bold text-slate-900">
-                                Tambah Kursus Baru
-                            </h3>
-                            <button
-                                onClick={() => setIsAddModalOpen(false)}
-                                className="text-slate-400 hover:text-slate-600 p-1"
-                            >
-                                <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M6 18L18 6M6 6l12 12" />
-                                </svg>
-                            </button>
-                        </div>
-
-                        <form onSubmit={handleCreateCourse} className="p-6 space-y-4">
-                            <div>
-                                <label className="block text-xs font-bold text-slate-700 mb-1">
-                                    Nama Kursus
-                                </label>
-                                <input
-                                    name="nama"
-                                    required
-                                    placeholder="contoh: Dasar Instrumentasi Industri"
-                                    className="w-full px-3 py-2 text-xs border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-cyan-400"
-                                />
-                            </div>
-
-                            <div className="grid grid-cols-2 gap-3">
-                                <div>
-                                    <label className="block text-xs font-bold text-slate-700 mb-1">
-                                        Tingkat
-                                    </label>
-                                    <select
-                                        name="tingkat"
-                                        className="w-full px-3 py-2 text-xs border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-cyan-400 bg-white"
-                                    >
-                                        <option value="Pemula">Pemula</option>
-                                        <option value="Menengah">Menengah</option>
-                                        <option value="Lanjutan">Lanjutan</option>
-                                    </select>
-                                </div>
-                                <div>
-                                    <label className="block text-xs font-bold text-slate-700 mb-1">
-                                        Harga
-                                    </label>
-                                    <input
-                                        name="harga"
-                                        required
-                                        placeholder="Rp 149.000"
-                                        defaultValue="Rp 149.000"
-                                        className="w-full px-3 py-2 text-xs border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-cyan-400"
-                                    />
-                                </div>
-                            </div>
-
-                            <div>
-                                <label className="block text-xs font-bold text-slate-700 mb-1">
-                                    Deskripsi
-                                </label>
-                                <textarea
-                                    name="deskripsi"
-                                    rows="3"
-                                    placeholder="Jelaskan materi dan tujuan pembelajaran kursus ini..."
-                                    className="w-full px-3 py-2 text-xs border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-cyan-400 resize-none"
-                                />
-                            </div>
-
-                            <div>
-                                <label className="block text-xs font-bold text-slate-700 mb-1">
-                                    Gambar Kursus
-                                </label>
-                                <input
-                                    type="file"
-                                    name="gambar_file"
-                                    accept="image/*"
-                                    onChange={handleImageChange}
-                                    className="w-full text-xs text-slate-600 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-slate-100 file:text-slate-700 hover:file:bg-slate-200 cursor-pointer"
-                                />
-                                {imagePreview && (
-                                    <img
-                                        src={imagePreview}
-                                        alt="Pratinjau gambar"
-                                        className="mt-2 h-24 w-40 object-cover rounded-xl border border-slate-200"
-                                    />
-                                )}
-                            </div>
-
-                            <div className="flex justify-end gap-2 pt-2">
-                                <button
-                                    type="button"
-                                    onClick={() => setIsAddModalOpen(false)}
-                                    className="px-4 py-2 text-xs font-bold text-slate-600 hover:bg-slate-100 rounded-xl"
-                                >
-                                    Batal
-                                </button>
-                                <button
-                                    type="submit"
-                                    className="px-4 py-2 text-xs font-bold text-[#061426] bg-[#00F0FF] hover:bg-cyan-300 rounded-xl shadow-xs"
-                                >
-                                    Simpan Kursus
-                                </button>
-                            </div>
-                        </form>
-                    </div>
-                </div>
-            )}
 
             {/* ===================== MODAL EDIT KURSUS ===================== */}
             {editItem && (

@@ -181,7 +181,6 @@ export default function Index() {
                                 className="w-full bg-[#07172B] hover:bg-[#0B213E] text-white font-bold text-xs py-3 rounded-xl transition text-center shadow-xs group-hover:bg-[#00F0FF] group-hover:text-[#061426] transition-colors flex items-center justify-center gap-2"
                             >
                                 <span>Buka Kalkulator</span>
-                                <span>&rarr;</span>
                             </Link>
                         </div>
                     ))}

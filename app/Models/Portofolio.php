@@ -14,5 +14,7 @@ class Portofolio extends Model
         'deskripsi',
         'teknologi',
         'file_url',
+        'pdf_url',
+        'project_file_url',
     ];
 }

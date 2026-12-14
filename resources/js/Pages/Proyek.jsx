@@ -3,6 +3,7 @@ import { Head, Link } from '@inertiajs/react';
 import Navbar from '@/Components/Navbar';
 import Footer from '@/Components/Footer';
 import HardwareIllustration from '@/Components/HardwareIllustration';
+import { formatLevelLabel } from '@/utils/formatLevel';
 
 const FALLBACK_PROJECTS = [
     {
@@ -40,7 +41,7 @@ export default function Proyek({ initialProjects = null }) {
         code: `${String(idx + 1).padStart(2, '0')} ${(item.kategori || 'TEKNIK').toUpperCase()}`,
         nama: item.judul_proyek || item.nama,
         meta: item.teknologi || item.meta || item.kategori || 'Sistem Terintegrasi',
-        tingkat: item.tingkat || 'Siap Implementasi',
+        tingkat: formatLevelLabel(item.level || item.tingkat, 'Siap Implementasi'),
         deskripsi: item.deskripsi || ''
     });
 
@@ -69,7 +70,9 @@ export default function Proyek({ initialProjects = null }) {
     const filteredProjects = projects.filter((item) => {
         const matchesSearch = item.nama.toLowerCase().includes(searchQuery.toLowerCase()) ||
                               item.meta.toLowerCase().includes(searchQuery.toLowerCase());
-        const matchesLevel = selectedLevel === 'Semua proyek' || item.tingkat.toLowerCase() === selectedLevel.toLowerCase();
+        const matchesLevel =
+            selectedLevel === 'Semua proyek' ||
+            item.tingkat.toLowerCase().includes(selectedLevel.toLowerCase());
         return matchesSearch && matchesLevel;
     });
 
@@ -136,7 +139,7 @@ export default function Proyek({ initialProjects = null }) {
                 <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-4 mb-8">
                     {/* Level Pills */}
                     <div className="flex flex-wrap items-center gap-2">
-                        {['Semua proyek', 'Pemula', 'Menengah', 'Lanjutan'].map((lvl) => {
+                        {['Semua proyek', 'Pemula', 'Menengah', 'Lanjut'].map((lvl) => {
                             const isActive = selectedLevel === lvl;
                             return (
                                 <button
@@ -213,10 +216,18 @@ export default function Proyek({ initialProjects = null }) {
                             <div className="mt-8 pt-4 border-t border-slate-800/80">
                                 <a
                                     href="#detail"
-                                    className="inline-flex items-center gap-1.5 text-xs font-bold text-[#00F0FF] hover:underline"
+                                    className="w-full flex items-center justify-between text-xs font-bold text-[#00F0FF] hover:underline"
                                 >
                                     <span>Lihat studi kasus</span>
-                                    <span>&mdash;</span>
+                                    <svg
+                                        className="w-4 h-4 shrink-0 transition-transform group-hover:translate-x-0.5"
+                                        fill="none"
+                                        stroke="currentColor"
+                                        strokeWidth="2.2"
+                                        viewBox="0 0 24 24"
+                                    >
+                                        <path strokeLinecap="round" strokeLinejoin="round" d="M9 5l7 7-7 7" />
+                                    </svg>
                                 </a>
                             </div>
                         </div>

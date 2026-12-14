@@ -560,6 +560,15 @@ Route::middleware(['auth', 'admin'])->prefix('admin')->name('admin.')->group(fun
         return Inertia::render('Admin/Kursus');
     })->name('kursus');
 
+    Route::get('/kursus/tambah', [\App\Http\Controllers\AdminProductPageController::class, 'create'])
+        ->defaults('type', 'kursus')
+        ->name('kursus.create');
+
+    Route::get('/kursus/{id}/edit', [\App\Http\Controllers\AdminProductPageController::class, 'edit'])
+        ->defaults('type', 'kursus')
+        ->whereNumber('id')
+        ->name('kursus.edit');
+
     Route::get('/materi', function () {
         return Inertia::render('Admin/Materi');
     })->name('materi');
@@ -584,9 +593,34 @@ Route::middleware(['auth', 'admin'])->prefix('admin')->name('admin.')->group(fun
         return Inertia::render('Admin/ProdukDigital');
     })->name('produk-digital');
 
+    Route::get('/produk-digital/tambah', [\App\Http\Controllers\AdminProductPageController::class, 'create'])
+        ->defaults('type', 'produk-digital')
+        ->name('produk-digital.create');
+
+    Route::get('/produk-digital/{id}/edit', [\App\Http\Controllers\AdminProductPageController::class, 'edit'])
+        ->defaults('type', 'produk-digital')
+        ->whereNumber('id')
+        ->name('produk-digital.edit');
+
     Route::get('/proyek', function () {
         return Inertia::render('Admin/Proyek');
     })->name('proyek');
+
+    Route::get('/proyek/tambah', [\App\Http\Controllers\AdminProductPageController::class, 'create'])
+        ->defaults('type', 'proyek')
+        ->name('proyek.create');
+
+    Route::get('/proyek/{id}/edit', [\App\Http\Controllers\AdminProductPageController::class, 'edit'])
+        ->defaults('type', 'proyek')
+        ->whereNumber('id')
+        ->name('proyek.edit');
+
+    Route::post('/produk/simpan', [\App\Http\Controllers\AdminProductPageController::class, 'store'])
+        ->name('produk.store');
+
+    Route::post('/produk/{id}/update', [\App\Http\Controllers\AdminProductPageController::class, 'update'])
+        ->whereNumber('id')
+        ->name('produk.update');
 
     Route::get('/pesanan', function () {
         return Inertia::render('Admin/Pesanan');

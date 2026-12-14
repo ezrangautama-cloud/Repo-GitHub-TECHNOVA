@@ -32,17 +32,12 @@ export default function Navbar({ active = 'beranda' }) {
         <header className="bg-white text-slate-900 border-b border-slate-200/80 sticky top-0 z-50 shadow-[0_1px_2px_rgba(0,0,0,0.02)]">
             <div className="max-w-7xl mx-auto px-6 py-3.5 flex items-center justify-between">
                 {/* Brand Logo */}
-                <Link href="/" className="flex items-center gap-3 group">
-                    <div className="w-8 h-8 relative flex items-center justify-center shrink-0">
-                        <svg viewBox="0 0 200 200" fill="none" xmlns="http://www.w3.org/2000/svg" className="w-full h-full drop-shadow-[0_0_10px_rgba(0,240,255,0.85)]">
-                            <polygon points="40,30 60,20 80,30 80,50 60,60 40,50" fill="#00F0FF" />
-                            <polygon points="120,30 140,20 160,30 160,50 140,60 120,50" fill="#00F0FF" />
-                            <path d="M 60 40 H 140 L 100 110 L 80 80 L 120 140 L 100 170 L 60 110" stroke="#00F0FF" strokeWidth="14" strokeLinecap="round" strokeLinejoin="round" />
-                        </svg>
-                    </div>
-                    <span className="text-xl font-black tracking-widest text-[#00F0FF] drop-shadow-[0_0_8px_rgba(0,240,255,0.6)]">
-                        TECHNOVA
-                    </span>
+                <Link href="/" className="flex items-center group">
+                    <img
+                        src="/technova/Logo1.png"
+                        alt="TECHNOVA"
+                        className="h-8 w-auto object-contain"
+                    />
                 </Link>
 
                 {/* Desktop Navigation Links */}

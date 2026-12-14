@@ -58,17 +58,12 @@ export default function AdminLayout({
                 <div>
                     {/* Logo */}
                     <div className="flex items-center justify-between mb-8 px-2 pt-1">
-                        <Link href="/" className="flex items-center gap-3">
-                            <div className="w-8 h-8 relative flex items-center justify-center shrink-0">
-                                <svg viewBox="0 0 200 200" fill="none" xmlns="http://www.w3.org/2000/svg" className="w-full h-full drop-shadow-[0_0_10px_rgba(0,240,255,0.85)]">
-                                    <polygon points="40,30 60,20 80,30 80,50 60,60 40,50" fill="#00F0FF" />
-                                    <polygon points="120,30 140,20 160,30 160,50 140,60 120,50" fill="#00F0FF" />
-                                    <path d="M 60 40 H 140 L 100 110 L 80 80 L 120 140 L 100 170 L 60 110" stroke="#00F0FF" strokeWidth="14" strokeLinecap="round" strokeLinejoin="round" />
-                                </svg>
-                            </div>
-                            <span className="text-xl font-black tracking-widest text-[#00F0FF] drop-shadow-[0_0_8px_rgba(0,240,255,0.6)]">
-                                TECHNOVA
-                            </span>
+                        <Link href="/" className="flex items-center">
+                            <img
+                                src="/technova/Logo1.png"
+                                alt="TECHNOVA"
+                                className="h-8 w-auto object-contain"
+                            />
                         </Link>
                         <button 
                             onClick={() => setSidebarOpen(false)}
@@ -185,26 +180,15 @@ export default function AdminLayout({
                         </div>
                     </div>
 
-                    {/* Profile Dropdown Badge */}
+                    {/* Admin Info Badge */}
                     <div className="flex items-center gap-3">
-                        <Link
-                            href="/"
-                            className="hidden sm:inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-50 border border-slate-200/80 hover:border-cyan-400 hover:text-cyan-700 text-xs font-semibold text-slate-700 transition"
-                        >
-                            <span>&larr;</span>
-                            <span>Beranda</span>
-                        </Link>
-
-                        <div className="flex items-center gap-2.5 bg-slate-50 border border-slate-200/80 hover:border-slate-300 rounded-full py-1.5 pl-1.5 pr-3.5 cursor-pointer transition shadow-xs">
+                        <div className="flex items-center gap-2.5 bg-slate-50 border border-slate-200/80 rounded-full py-1.5 pl-1.5 pr-3.5 shadow-xs">
                             <div className="w-7 h-7 rounded-full bg-slate-300 text-slate-700 font-bold text-xs flex items-center justify-center">
                                 TA
                             </div>
                             <span className="text-xs font-bold text-slate-800">
                                 Admin TECHNOVA
                             </span>
-                            <svg className="w-3.5 h-3.5 text-slate-500" fill="none" stroke="currentColor" strokeWidth="2.5" viewBox="0 0 24 24">
-                                <path strokeLinecap="round" strokeLinejoin="round" d="M19 9l-7 7-7-7" />
-                            </svg>
                         </div>
                     </div>
                 </header>

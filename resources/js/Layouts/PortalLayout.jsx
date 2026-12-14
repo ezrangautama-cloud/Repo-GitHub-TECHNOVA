@@ -31,7 +31,6 @@ export default function PortalLayout({
         .join('') || 'PT';
 
     const [sidebarOpen, setSidebarOpen] = useState(false);
-    const [userDropdownOpen, setUserDropdownOpen] = useState(false);
     const [searchQuery, setSearchQuery] = useState('');
 
     const defaultMenuItems = [
@@ -75,17 +74,12 @@ export default function PortalLayout({
                 <div className="flex flex-col">
                     {/* Brand Logo */}
                     <div className="flex items-center justify-between mb-8 px-1 pt-1">
-                        <Link href="/" className="flex items-center gap-3 group">
-                            <div className="w-8 h-8 relative flex items-center justify-center shrink-0">
-                                <svg viewBox="0 0 200 200" fill="none" xmlns="http://www.w3.org/2000/svg" className="w-full h-full drop-shadow-[0_0_10px_rgba(0,240,255,0.85)]">
-                                    <polygon points="40,30 60,20 80,30 80,50 60,60 40,50" fill="#00F0FF" />
-                                    <polygon points="120,30 140,20 160,30 160,50 140,60 120,50" fill="#00F0FF" />
-                                    <path d="M 60 40 H 140 L 100 110 L 80 80 L 120 140 L 100 170 L 60 110" stroke="#00F0FF" strokeWidth="14" strokeLinecap="round" strokeLinejoin="round" />
-                                </svg>
-                            </div>
-                            <span className="text-xl font-black tracking-widest text-[#00F0FF] drop-shadow-[0_0_8px_rgba(0,240,255,0.6)]">
-                                TECHNOVA
-                            </span>
+                        <Link href="/" className="flex items-center group">
+                            <img
+                                src="/technova/Logo1.png"
+                                alt="TECHNOVA"
+                                className="h-8 w-auto object-contain"
+                            />
                         </Link>
                         <button 
                             onClick={() => setSidebarOpen(false)}
@@ -193,16 +187,8 @@ export default function PortalLayout({
                         </div>
                     </div>
 
-                    {/* Right Action Icons & User Dropdown */}
+                    {/* Right Action Icons & User Badge */}
                     <div className="flex items-center gap-3">
-                        <Link
-                            href="/"
-                            className="hidden sm:inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-50 border border-slate-200/80 hover:border-cyan-400 hover:text-cyan-700 text-xs font-semibold text-slate-700 transition"
-                        >
-                            <span>&larr;</span>
-                            <span>Beranda</span>
-                        </Link>
-
                         {/* Notification Bell */}
                         <button 
                             className="w-9 h-9 rounded-xl bg-slate-50 border border-slate-200/80 flex items-center justify-center text-slate-600 hover:text-slate-900 hover:bg-slate-100 transition relative"
@@ -213,74 +199,27 @@ export default function PortalLayout({
                             </svg>
                         </button>
 
-                        {/* Profile Dropdown */}
-                        <div className="relative">
-                            <button 
-                                onClick={() => setUserDropdownOpen(!userDropdownOpen)}
-                                className="flex items-center gap-2.5 py-1 pl-1 pr-2 hover:bg-slate-50 rounded-xl transition cursor-pointer"
-                            >
-                                {activeUser.avatar ? (
-                                    <img
-                                        src={activeUser.avatar}
-                                        alt={activeUser.name}
-                                        className="w-8 h-8 rounded-full object-cover shadow-xs"
-                                    />
-                                ) : (
-                                    <div className="w-8 h-8 rounded-full bg-[#0B1F3A] text-[#00F0FF] font-bold text-xs flex items-center justify-center shadow-xs">
-                                        {initials}
-                                    </div>
-                                )}
-                                <div className="text-left hidden sm:block">
-                                    <span className="text-xs font-bold text-slate-800 block leading-tight">
-                                        {activeUser.name}
-                                    </span>
-                                    <span className="text-[11px] text-slate-400 font-medium block leading-tight">
-                                        {activeUser.role}
-                                    </span>
-                                </div>
-                                <svg className={`w-3.5 h-3.5 text-slate-400 transition-transform ${userDropdownOpen ? 'rotate-180' : ''}`} fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
-                                    <path strokeLinecap="round" strokeLinejoin="round" d="M19 9l-7 7-7-7" />
-                                </svg>
-                            </button>
-
-                            {userDropdownOpen && (
-                                <div className="absolute right-0 mt-2 w-48 bg-white border border-slate-200 rounded-xl shadow-lg py-1.5 z-50">
-                                    <div className="px-4 py-2 border-b border-slate-100">
-                                        <p className="text-xs font-bold text-slate-800 truncate">{activeUser.name}</p>
-                                        <p className="text-[11px] text-slate-400 truncate">{activeUser.subRole}</p>
-                                    </div>
-                                    <Link 
-                                        href="/dashboard" 
-                                        onClick={() => setUserDropdownOpen(false)}
-                                        className="block px-4 py-2 text-xs text-slate-700 hover:bg-slate-50 font-medium"
-                                    >
-                                        Dasbor
-                                    </Link>
-                                    <Link 
-                                        href="/kursus-saya" 
-                                        onClick={() => setUserDropdownOpen(false)}
-                                        className="block px-4 py-2 text-xs text-slate-700 hover:bg-slate-50 font-medium"
-                                    >
-                                        Kursus Saya
-                                    </Link>
-                                    <Link 
-                                        href="/layanan-saya" 
-                                        onClick={() => setUserDropdownOpen(false)}
-                                        className="block px-4 py-2 text-xs text-slate-700 hover:bg-slate-50 font-medium"
-                                    >
-                                        Layanan Saya
-                                    </Link>
-                                    <div className="border-t border-slate-100 my-1"></div>
-                                    <Link 
-                                        href="/logout"
-                                        method="post"
-                                        as="button"
-                                        className="w-full text-left block px-4 py-2 text-xs text-rose-600 hover:bg-rose-50 font-medium cursor-pointer"
-                                    >
-                                        Logout
-                                    </Link>
+                        {/* User Info */}
+                        <div className="flex items-center gap-2.5 py-1 pl-1 pr-2">
+                            {activeUser.avatar ? (
+                                <img
+                                    src={activeUser.avatar}
+                                    alt={activeUser.name}
+                                    className="w-8 h-8 rounded-full object-cover shadow-xs"
+                                />
+                            ) : (
+                                <div className="w-8 h-8 rounded-full bg-[#0B1F3A] text-[#00F0FF] font-bold text-xs flex items-center justify-center shadow-xs">
+                                    {initials}
                                 </div>
                             )}
+                            <div className="text-left hidden sm:block">
+                                <span className="text-xs font-bold text-slate-800 block leading-tight">
+                                    {activeUser.name}
+                                </span>
+                                <span className="text-[11px] text-slate-400 font-medium block leading-tight">
+                                    {activeUser.role}
+                                </span>
+                            </div>
                         </div>
                     </div>
                 </header>
