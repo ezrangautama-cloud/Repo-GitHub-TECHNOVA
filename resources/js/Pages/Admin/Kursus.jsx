@@ -52,7 +52,7 @@ export default function Kursus() {
         {
             id: 5,
             nama: 'Praktikum Integrasi Sensor',
-            tingkat: 'Lanjut',
+            tingkat: 'Lanjutan',
             harga: 'Rp 229.000',
         },
         {
@@ -222,7 +222,7 @@ export default function Kursus() {
                             { value: 'Semua tingkat', label: 'Semua tingkat' },
                             { value: 'Pemula', label: 'Pemula' },
                             { value: 'Menengah', label: 'Menengah' },
-                            { value: 'Lanjut', label: 'Lanjut' },
+                            { value: 'Lanjutan', label: 'Lanjutan' },
                         ]}
                     />
 

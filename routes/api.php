@@ -2,7 +2,6 @@
 
 use App\Http\Controllers\Api\Admin\DashboardController;
 use App\Http\Controllers\Api\Admin\LeadManagementController;
-use App\Http\Controllers\Api\Admin\PortofolioManagementController;
 use App\Http\Controllers\Api\Admin\ProductManagementController;
 use App\Http\Controllers\Api\Admin\TransactionManagementController;
 use App\Http\Controllers\Api\AuthController;
@@ -12,7 +11,6 @@ use App\Http\Controllers\Api\CourseController;
 use App\Http\Controllers\Api\DigitalProductController;
 use App\Http\Controllers\Api\HomeController;
 use App\Http\Controllers\Api\PaymentController;
-use App\Http\Controllers\Api\PortofolioController;
 use App\Http\Controllers\Api\ProjectController;
 use App\Http\Controllers\Api\SearchController;
 use App\Http\Controllers\Api\ServiceController;
@@ -32,9 +30,8 @@ Route::get('/user', function (Request $request) {
 // Global Search Route (Public / Portal)
 Route::get('/search', [SearchController::class, 'publicSearch']);
 
-// Homepage & Portfolios Routes
+// Homepage Route
 Route::get('/home', [HomeController::class, 'index']);
-Route::get('/portfolios', [HomeController::class, 'portfolios']);
 
 // Service Routes
 Route::get('/services', [ServiceController::class, 'index']);
@@ -46,14 +43,10 @@ Route::get('/courses', [CourseController::class, 'index']);
 Route::get('/courses/{id}', [CourseController::class, 'show']);
 Route::get('/courses/{id}/lessons/{lessonId}', [CourseController::class, 'lesson']);
 
-// Project Routes (Free/Paid Purchasable Projects)
+// Project Routes (Free/Paid Purchasable Projects in produks table)
 Route::get('/projects', [ProjectController::class, 'index']);
 Route::get('/projects/{id}', [ProjectController::class, 'show']);
 Route::get('/projects/{id}/download', [ProjectController::class, 'download']);
-
-// Portofolio / Case Studies Routes
-Route::get('/portofolios', [PortofolioController::class, 'index']);
-Route::get('/portofolios/{id}', [PortofolioController::class, 'show']);
 
 // Digital Products Routes
 Route::get('/digital-products', [DigitalProductController::class, 'index']);
@@ -105,8 +98,6 @@ Route::middleware(['auth:sanctum', 'admin'])->prefix('admin')->group(function ()
     Route::post('/products/{product}/materis', [ProductManagementController::class, 'storeMateri']);
     Route::put('/products/{product}/materis/{materi}', [ProductManagementController::class, 'updateMateri']);
     Route::delete('/products/{product}/materis/{materi}', [ProductManagementController::class, 'destroyMateri']);
-
-    Route::apiResource('portofolios', PortofolioManagementController::class);
 
     Route::get('/leads', [LeadManagementController::class, 'index']);
     Route::get('/leads/{id}', [LeadManagementController::class, 'show']);

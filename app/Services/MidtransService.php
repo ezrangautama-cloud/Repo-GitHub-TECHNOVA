@@ -84,6 +84,12 @@ class MidtransService
             'phone' => $transaksi->user?->no_whatsapp ?? '',
         ];
 
+        $finishParams = ['order_id' => $transaksi->order_id];
+        $firstProductId = $transaksi->detailTransaksis->first()?->id_produk;
+        if ($firstProductId !== null) {
+            $finishParams['product_id'] = $firstProductId;
+        }
+
         $payload = [
             'transaction_details' => [
                 'order_id' => $transaksi->order_id,
@@ -91,6 +97,9 @@ class MidtransService
             ],
             'item_details' => $itemDetails,
             'customer_details' => $customerDetails,
+            'callbacks' => [
+                'finish' => url('/checkout/sukses?'.http_build_query($finishParams)),
+            ],
         ];
 
         if ($preferredMethod === 'qris') {
@@ -138,11 +147,12 @@ class MidtransService
      */
     public function verifySignature(string $orderId, string $statusCode, string $grossAmount, string $signatureKey): bool
     {
-        $keys = array_filter(array_unique([
+        $keys = array_filter(array_unique(array_map('trim', [
             $this->getServerKey(),
+            (string) config('midtrans.signature_key', ''),
             (string) config('midtrans.production_server_key', ''),
             (string) env('MIDTRANS_PRODUCTION_SERVER_KEY', ''),
-        ]));
+        ])));
 
         foreach ($keys as $key) {
             $expectedSignature = hash('sha512', $orderId.$statusCode.$grossAmount.$key);
@@ -185,7 +195,40 @@ class MidtransService
         $grossAmount = (string) ($payload['gross_amount'] ?? '');
         $signatureKey = (string) ($payload['signature_key'] ?? '');
 
-        if (! $this->verifySignature($orderId, $statusCode, $grossAmount, $signatureKey)) {
+        $signatureValid = $this->verifySignature($orderId, $statusCode, $grossAmount, $signatureKey);
+
+        $transaksi = Transaksi::with(['user', 'detailTransaksis.produk'])
+            ->where('order_id', $orderId)
+            ->first();
+
+        if (! $signatureValid) {
+            $allowSandboxFallback = config('midtrans.allow_sandbox_api_fallback');
+            $canFallbackToCoreApi = ! config('midtrans.is_production', false)
+                && $transaksi !== null
+                && ($allowSandboxFallback === null ? ! app()->runningUnitTests() : (bool) $allowSandboxFallback);
+
+            if ($canFallbackToCoreApi) {
+                $apiPayload = $this->checkTransactionStatus($orderId);
+
+                if (
+                    isset($apiPayload['transaction_status'], $apiPayload['order_id'], $apiPayload['gross_amount'])
+                    && (string) $apiPayload['order_id'] === $transaksi->order_id
+                    && is_numeric($apiPayload['gross_amount'])
+                    && abs((float) $apiPayload['gross_amount'] - (float) $transaksi->total_harga) <= 0.01
+                ) {
+                    Log::info('Midtrans Sandbox webhook diverifikasi melalui Core API status fallback', [
+                        'order_id' => $orderId,
+                        'transaction_status' => $apiPayload['transaction_status'],
+                    ]);
+
+                    $payload = $apiPayload;
+                    $grossAmount = (string) $apiPayload['gross_amount'];
+                    $signatureValid = true;
+                }
+            }
+        }
+
+        if (! $signatureValid) {
             Log::warning('Midtrans webhook invalid signature', [
                 'order_id' => $orderId,
                 'signature_key' => $signatureKey,
@@ -193,10 +236,6 @@ class MidtransService
 
             throw new RuntimeException('Invalid Midtrans notification signature.');
         }
-
-        $transaksi = Transaksi::with(['user', 'detailTransaksis.produk'])
-            ->where('order_id', $orderId)
-            ->first();
 
         if ($transaksi === null) {
             Log::warning('Midtrans webhook: transaksi tidak ditemukan', ['order_id' => $orderId]);
@@ -247,6 +286,14 @@ class MidtransService
             ->timeout(10)
             ->get($url);
 
+        if (in_array($response->status(), [401, 403], true)) {
+            Log::warning('Midtrans Core API status check ditolak', [
+                'order_id' => $orderId,
+                'http_status' => $response->status(),
+                'body' => $response->body(),
+            ]);
+        }
+
         return $response->json() ?? [];
     }
 
@@ -256,6 +303,12 @@ class MidtransService
     public function syncTransactionStatus(Transaksi $transaksi): Transaksi
     {
         $statusPayload = $this->checkTransactionStatus($transaksi->order_id);
+
+        if (! isset($statusPayload['transaction_status']) && isset($statusPayload['error'])) {
+            throw new RuntimeException(
+                'Midtrans Core API menolak pengecekan status ('.$statusPayload['error'].'). Pastikan MIDTRANS_SERVER_KEY dan MIDTRANS_SIGNATURE_KEY pada .env sesuai dengan kunci Sandbox/Access Keys di Dashboard Midtrans.'
+            );
+        }
 
         if (isset($statusPayload['transaction_status'])) {
             if (isset($statusPayload['order_id']) && (string) $statusPayload['order_id'] !== $transaksi->order_id) {

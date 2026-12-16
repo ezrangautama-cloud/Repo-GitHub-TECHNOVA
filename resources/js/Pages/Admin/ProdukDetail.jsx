@@ -1,69 +1,147 @@
-import React, { useState } from 'react';
-import { Head, Link, router } from '@inertiajs/react';
+import React, { useEffect, useState } from 'react';
+import { Head, Link, router, usePage } from '@inertiajs/react';
 import Navbar from '@/Components/Navbar';
 
-export default function ProdukDetail({ course = null }) {
-    const [enrolled, setEnrolled] = useState(false);
+export default function ProdukDetail({ course = null, initialIsUnlocked = false }) {
+    const { auth } = usePage().props;
+    const authUser = auth?.user;
+
+    const [courseDetail, setCourseDetail] = useState(course);
+    const [enrolled, setEnrolled] = useState(Boolean(initialIsUnlocked));
+    const [claiming, setClaiming] = useState(false);
     const [toastMessage, setToastMessage] = useState('');
 
-    const courseTitle = course?.nama_produk || 'Pengantar IoT';
-    const courseDesc = course?.deskripsi || 'Kenali cara perangkat, sensor, dan internet saling terhubung. Mulai dari konsep dasar sebelum melangkah ke pemrograman ESP32.';
-    const isFree = !course || Number(course.harga || 0) === 0;
-    const priceDisplay = isFree ? 'Rp0' : `Rp ${Number(course.harga).toLocaleString('id-ID')}`;
-    const levelDisplay = course?.level || (isFree ? 'Gratis' : 'Berbayar');
+    const activeCourse = courseDetail || course;
+    const courseTitle = activeCourse?.nama_produk || 'Pengantar IoT';
+    const courseDesc = activeCourse?.deskripsi || 'Kenali cara perangkat, sensor, dan internet saling terhubung. Mulai dari konsep dasar sebelum melangkah ke pemrograman ESP32.';
+    const isFree = !activeCourse || Number(activeCourse.harga || 0) === 0;
+    const priceDisplay = isFree ? 'Rp0' : `Rp ${Number(activeCourse.harga).toLocaleString('id-ID')}`;
+    const levelDisplay = activeCourse?.level || (isFree ? 'Gratis' : 'Berbayar');
+
+    useEffect(() => {
+        if (!course?.id) return;
+
+        fetch(`/api/courses/${course.id}`, {
+            headers: { Accept: 'application/json' },
+            credentials: 'same-origin',
+        })
+            .then((res) => (res.ok ? res.json() : null))
+            .then((json) => {
+                if (json?.data) {
+                    setCourseDetail((prev) => ({ ...(prev || {}), ...json.data }));
+                    setEnrolled(Boolean(json.data.is_unlocked));
+                }
+            })
+            .catch(() => {});
+    }, [course?.id]);
 
     const showToast = (msg) => {
         setToastMessage(msg);
         setTimeout(() => setToastMessage(''), 3500);
     };
 
-    const handleAccess = () => {
-        if (!isFree && course?.id) {
-            router.visit(`/checkout/qris?product_id=${course.id}`);
+    const handleAccess = async () => {
+        if (enrolled && activeCourse?.id) {
+            router.visit(`/kursus-saya/materi?course_id=${activeCourse.id}`);
             return;
         }
-        setEnrolled(true);
-        showToast('Berhasil mengakses kursus! Materi telah ditambahkan ke akun Anda.');
+
+        if (!isFree && activeCourse?.id) {
+            router.visit(`/checkout/qris?product_id=${activeCourse.id}`);
+            return;
+        }
+
+        if (!authUser) {
+            router.visit('/login');
+            return;
+        }
+
+        if (!authUser.has_verified_email) {
+            router.visit('/email/verify');
+            return;
+        }
+
+        if (!activeCourse?.id) {
+            showToast('Kursus tidak ditemukan.');
+            return;
+        }
+
+        setClaiming(true);
+        try {
+            const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
+            const res = await fetch(`/api/products/${activeCourse.id}/claim-free`, {
+                method: 'POST',
+                headers: {
+                    Accept: 'application/json',
+                    'X-CSRF-TOKEN': csrfToken,
+                },
+                credentials: 'same-origin',
+            });
+            const json = await res.json().catch(() => ({}));
+
+            if (!res.ok) {
+                showToast(json?.message || 'Gagal mengaktifkan kursus gratis.');
+                return;
+            }
+
+            setEnrolled(true);
+            showToast(json?.message || 'Berhasil mengakses kursus! Materi telah ditambahkan ke Kursus Saya.');
+        } catch {
+            showToast('Terjadi kesalahan jaringan saat mengaktifkan kursus.');
+        } finally {
+            setClaiming(false);
+        }
     };
 
-    const modules = [
-        {
-            num: '01',
-            title: 'Mengenal Internet of Things',
-            desc: 'Pengantar · Konsep dan contoh sehari-hari',
-            badge: 'Termasuk'
-        },
-        {
-            num: '02',
-            title: 'Perangkat, sensor, dan konektivitas',
-            desc: 'Materi ringkas · Komponen utama sistem',
-            badge: 'Termasuk'
-        },
-        {
-            num: '03',
-            title: 'Dari pengukuran menjadi informasi',
-            desc: 'Ilustrasi alur · Sensor hingga dasbor',
-            badge: 'Termasuk'
-        },
-        {
-            num: '04',
-            title: 'Latihan memetakan ide IoT',
-            desc: 'Latihan mandiri · Rangkuman konsep',
-            badge: 'Termasuk'
-        }
-    ];
+    const modules = Array.isArray(activeCourse?.materis) && activeCourse.materis.length > 0
+        ? activeCourse.materis.map((m, idx) => ({
+            num: String(m.urutan || idx + 1).padStart(2, '0'),
+            title: m.judul_materi,
+            desc: m.deskripsi || m.judul_modul || 'Materi kursus',
+            badge: m.is_preview ? 'Pratinjau' : (enrolled ? 'Terbuka' : 'Termasuk'),
+        }))
+        : [
+            {
+                num: '01',
+                title: 'Mengenal Internet of Things',
+                desc: 'Pengantar · Konsep dan contoh sehari-hari',
+                badge: 'Termasuk',
+            },
+            {
+                num: '02',
+                title: 'Perangkat, sensor, dan konektivitas',
+                desc: 'Materi ringkas · Komponen utama sistem',
+                badge: 'Termasuk',
+            },
+            {
+                num: '03',
+                title: 'Dari pengukuran menjadi informasi',
+                desc: 'Ilustrasi alur · Sensor hingga dasbor',
+                badge: 'Termasuk',
+            },
+            {
+                num: '04',
+                title: 'Latihan memetakan ide IoT',
+                desc: 'Latihan mandiri · Rangkuman konsep',
+                badge: 'Termasuk',
+            },
+        ];
 
-    const learningPoints = [
-        'Memahami alur sensor, perangkat, jaringan, dan data.',
-        'Membedakan fungsi perangkat keras dan perangkat lunak IoT.',
-        'Menyusun gambaran sederhana sistem pemantauan.'
-    ];
+    const learningPoints = Array.isArray(activeCourse?.manfaat) && activeCourse.manfaat.length > 0
+        ? activeCourse.manfaat
+        : [
+            'Memahami alur sensor, perangkat, jaringan, dan data.',
+            'Membedakan fungsi perangkat keras dan perangkat lunak IoT.',
+            'Menyusun gambaran sederhana sistem pemantauan.',
+        ];
 
-    const perks = [
-        '4 materi pengantar',
-        'Rangkuman konsep IoT',
-        'Latihan pemetaan sistem'
-    ];
+    const perks = Array.isArray(activeCourse?.yang_didapatkan) && activeCourse.yang_didapatkan.length > 0
+        ? activeCourse.yang_didapatkan
+        : [
+            `${modules.length} materi terstruktur`,
+            'Rangkuman konsep & panduan praktik',
+            'Tersimpan di portal Kursus Saya',
+        ];
 
     return (
         <div className="font-sans antialiased bg-[#F8FAFC] text-slate-900 min-h-screen flex flex-col selection:bg-cyan-500 selection:text-white">
@@ -327,18 +405,32 @@ export default function ProdukDetail({ course = null }) {
 
                                 <button
                                     onClick={handleAccess}
-                                    className={`w-full font-bold text-xs py-2.5 rounded-xl transition shadow-xs mt-6 cursor-pointer active:scale-95 ${
+                                    disabled={claiming}
+                                    className={`w-full font-bold text-xs py-2.5 rounded-xl transition shadow-xs mt-6 cursor-pointer active:scale-95 disabled:opacity-50 ${
                                         enrolled
                                             ? 'bg-emerald-600 text-white hover:bg-emerald-700'
                                             : 'bg-[#00F0FF] hover:bg-cyan-300 text-[#061426]'
                                     }`}
                                 >
-                                    {!isFree
-                                        ? 'Beli Kursus'
+                                    {claiming
+                                        ? 'Mengaktifkan akses...'
                                         : enrolled
-                                          ? 'Materi Terbuka ✓'
-                                          : 'Akses'}
+                                          ? 'Mulai Belajar →'
+                                          : !isFree
+                                            ? 'Beli Kursus'
+                                            : authUser
+                                              ? 'Akses Kursus Gratis'
+                                              : 'Masuk untuk Akses Gratis'}
                                 </button>
+
+                                {enrolled && (
+                                    <Link
+                                        href="/kursus-saya"
+                                        className="mt-2.5 block w-full text-center text-xs font-bold text-cyan-700 hover:underline"
+                                    >
+                                        Lihat di Kursus Saya &rarr;
+                                    </Link>
+                                )}
 
                                 <span className="text-[11px] text-slate-400 text-center block mt-3 leading-tight">
                                     {!isFree

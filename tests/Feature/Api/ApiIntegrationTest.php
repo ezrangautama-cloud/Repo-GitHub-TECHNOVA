@@ -3,7 +3,6 @@
 namespace Tests\Feature\Api;
 
 use App\Models\KategoriProduk;
-use App\Models\Portofolio;
 use App\Models\Produk;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -19,6 +18,7 @@ class ApiIntegrationTest extends TestCase
         $katServices = KategoriProduk::create(['nama_kategori' => 'IoT & Electronics']);
         $katCourses = KategoriProduk::create(['nama_kategori' => 'Courses']);
         $katDigital = KategoriProduk::create(['nama_kategori' => 'Digital Products']);
+        $katProjects = KategoriProduk::create(['nama_kategori' => 'Projects']);
 
         Produk::create([
             'id_kategori' => $katServices->id,
@@ -47,16 +47,18 @@ class ApiIntegrationTest extends TestCase
             'harga' => 49000,
         ]);
 
-        Portofolio::create([
-            'judul_proyek' => 'Sistem Monitoring Energi PLTS',
-            'kategori' => 'Renewable Energy',
+        Produk::create([
+            'id_kategori' => $katProjects->id,
+            'nama_produk' => 'Sistem Monitoring Energi PLTS',
+            'level' => 'Menengah',
+            'format' => 'ESP32, PZEM-004T',
             'deskripsi' => 'Pemantauan panel surya.',
-            'teknologi' => 'ESP32, PZEM-004T',
-            'file_url' => '/images/plts.jpg',
+            'harga' => 149000,
+            'thumbnail_url' => '/images/plts.jpg',
         ]);
     }
 
-    public function test_can_get_home_featured_portfolios(): void
+    public function test_can_get_home_featured_projects(): void
     {
         $response = $this->getJson('/api/home');
 
@@ -64,21 +66,21 @@ class ApiIntegrationTest extends TestCase
             ->assertJsonStructure([
                 'message',
                 'data' => [
-                    'featured_portofolios' => [
-                        '*' => ['id', 'judul_proyek', 'kategori', 'deskripsi', 'teknologi'],
+                    'featured_projects' => [
+                        '*' => ['id', 'nama_produk', 'level', 'format', 'deskripsi', 'harga'],
                     ],
                 ],
             ])
-            ->assertJsonFragment(['judul_proyek' => 'Sistem Monitoring Energi PLTS']);
+            ->assertJsonFragment(['nama_produk' => 'Sistem Monitoring Energi PLTS']);
     }
 
-    public function test_can_get_all_portfolios_and_filter(): void
+    public function test_can_get_all_projects_and_filter(): void
     {
-        $response = $this->getJson('/api/portfolios?q=PLTS');
+        $response = $this->getJson('/api/projects?q=PLTS');
 
         $response->assertOk()
             ->assertJsonCount(1, 'data')
-            ->assertJsonFragment(['judul_proyek' => 'Sistem Monitoring Energi PLTS']);
+            ->assertJsonFragment(['nama_produk' => 'Sistem Monitoring Energi PLTS']);
     }
 
     public function test_can_get_services_and_filter_by_category(): void

@@ -48,7 +48,7 @@ export default function Contact() {
         <div className="min-h-screen flex flex-col bg-[#F4F8FC] text-[#0A1D33] font-sans">
             <Head title="Kontak TECHNOVA" />
 
-            <Navbar active="tentang" />
+            <Navbar active="kontak" />
 
             <main className="flex-1">
                 {/* Hero Section */}

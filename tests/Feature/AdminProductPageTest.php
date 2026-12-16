@@ -3,18 +3,23 @@
 namespace Tests\Feature;
 
 use App\Models\KategoriProduk;
-use App\Models\Portofolio;
 use App\Models\Produk;
+use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
 class AdminProductPageTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_admin_can_create_product_without_pdf_and_with_optional_pdf(): void
+    public function test_admin_can_create_product_without_pdf_and_with_optional_private_pdf(): void
     {
+        Storage::fake('local');
+        $admin = User::factory()->create(['role' => 'Admin']);
+        $this->actingAs($admin);
+
         $responseNoPdf = $this->post('/admin/produk/simpan', [
             'type' => 'kursus',
             'nama' => 'Kursus Dasar IoT',
@@ -46,15 +51,19 @@ class AdminProductPageTest extends TestCase
         $product = Produk::where('nama_produk', 'Modul ESP32 PDF')->first();
         $this->assertNotNull($product);
         $this->assertNotNull($product->pdf_url);
-        $this->assertStringStartsWith('/uploads/pdfs/', $product->pdf_url);
+        $this->assertStringStartsWith('product-pdfs/', $product->pdf_url);
+        Storage::disk('local')->assertExists($product->pdf_url);
 
-        if (file_exists(public_path(ltrim($product->pdf_url, '/')))) {
-            @unlink(public_path(ltrim($product->pdf_url, '/')));
-        }
+        // Admin can download private PDF via protected route
+        $this->get("/admin/produk/produk-digital/{$product->id}/pdf")->assertOk();
     }
 
     public function test_admin_can_open_edit_page_and_update_pdf(): void
     {
+        Storage::fake('local');
+        $admin = User::factory()->create(['role' => 'Admin']);
+        $this->actingAs($admin);
+
         $kategori = KategoriProduk::create(['nama_kategori' => 'Digital Products']);
         $product = Produk::create([
             'id_kategori' => $kategori->id,
@@ -82,14 +91,15 @@ class AdminProductPageTest extends TestCase
         $product->refresh();
         $this->assertSame('Template Baru', $product->nama_produk);
         $this->assertNotNull($product->pdf_url);
-
-        if (file_exists(public_path(ltrim($product->pdf_url, '/')))) {
-            @unlink(public_path(ltrim($product->pdf_url, '/')));
-        }
+        Storage::disk('local')->assertExists($product->pdf_url);
     }
 
-    public function test_admin_can_create_and_edit_proyek_with_zip_and_pdf(): void
+    public function test_admin_can_create_and_edit_proyek_with_zip_and_pdf_and_canonical_level(): void
     {
+        Storage::fake('local');
+        $admin = User::factory()->create(['role' => 'Admin']);
+        $this->actingAs($admin);
+
         $zip = UploadedFile::fake()->create('kode-proyek.zip', 300, 'application/zip');
         $pdf = UploadedFile::fake()->create('dokumen-proyek.pdf', 150, 'application/pdf');
 
@@ -105,13 +115,17 @@ class AdminProductPageTest extends TestCase
 
         $createResponse->assertRedirect(route('admin.proyek'));
 
-        $proyek = Portofolio::where('judul_proyek', 'Smart Grid Kampus')->first();
+        $proyek = Produk::with('kategori')->where('nama_produk', 'Smart Grid Kampus')->first();
         $this->assertNotNull($proyek);
+        $this->assertSame('Projects', $proyek->kategori?->nama_kategori);
         $this->assertNotNull($proyek->pdf_url);
-        $this->assertNotNull($proyek->project_file_url);
+        $this->assertNotNull($proyek->file_url);
+        Storage::disk('local')->assertExists($proyek->pdf_url);
+        Storage::disk('local')->assertExists($proyek->file_url);
 
         $this->get("/admin/proyek/{$proyek->id}/edit")->assertOk();
 
+        // Even legacy alias 'Lanjut' is normalized to canonical 'Lanjutan'
         $updateResponse = $this->post("/admin/produk/{$proyek->id}/update", [
             'type' => 'proyek',
             'nama' => 'Smart Grid Kampus v2',
@@ -122,12 +136,7 @@ class AdminProductPageTest extends TestCase
 
         $updateResponse->assertRedirect(route('admin.proyek'));
         $proyek->refresh();
-        $this->assertSame('Smart Grid Kampus v2', $proyek->judul_proyek);
-        $this->assertSame('Lanjut', $proyek->level);
-
-        if (file_exists(public_path(ltrim($proyek->pdf_url, '/')))) {
-            @unlink(public_path(ltrim($proyek->pdf_url, '/')));
-        }
-        \Illuminate\Support\Facades\Storage::disk('local')->delete($proyek->project_file_url);
+        $this->assertSame('Smart Grid Kampus v2', $proyek->nama_produk);
+        $this->assertSame('Lanjutan', $proyek->level);
     }
 }

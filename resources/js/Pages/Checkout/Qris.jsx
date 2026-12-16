@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Head, Link, router, usePage } from '@inertiajs/react';
 import Navbar from '@/Components/Navbar';
 import Footer from '@/Components/Footer';
@@ -14,50 +14,109 @@ export default function Qris({ product = null, midtrans = {} }) {
     const [statusMessage, setStatusMessage] = useState('');
     const [snapReady, setSnapReady] = useState(false);
     const [embedded, setEmbedded] = useState(false);
-    const initializedRef = useRef(false);
 
-    const itemTitle = product?.nama_produk || 'ESP32 untuk IoT';
+    const initializedRef = useRef(false);
+    const embeddedTokenRef = useRef(null);
+    const redirectingRef = useRef(false);
+    const pollTimerRef = useRef(null);
+
+    const itemTitle = product?.nama_produk || 'Produk / Kursus TECHNOVA';
     const itemCategory = product?.kategori?.nama_kategori || 'Kursus';
-    const itemMeta = product ? `${product.level || 'Semua Level'} · ${product.format || 'Video + Proyek'}` : 'Pemula · 18 materi';
-    const itemPrice = Number(product?.harga ?? 149000);
+    const itemMeta = product ? `${product.level || 'Semua Level'} · ${product.format || 'Video + Proyek'}` : 'Pemula';
+    const itemPrice = Number(product?.harga ?? 0);
     const formattedPrice = `Rp${itemPrice.toLocaleString('id-ID')}`;
     const buyerName = authUser?.name || 'Peserta TECHNOVA';
     const buyerEmail = authUser?.email || 'peserta@technova.id';
-    const backHref = product?.id ? `/kursus/${product.id}` : '/kursus';
+
+    const backHref = product?.id
+        ? itemCategory === 'Digital Products'
+            ? `/produk-digital/${product.id}`
+            : itemCategory === 'Projects'
+              ? `/proyek/${product.id}`
+              : `/kursus/${product.id}`
+        : '/kursus';
 
     const getCsrfToken = () =>
         document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
 
-    const syncAndCheckStatus = async (orderIdToCheck) => {
-        if (!orderIdToCheck) return;
-        setCheckingStatus(true);
-        setErrorMessage('');
+    const cleanupSnap = useCallback(() => {
+        if (pollTimerRef.current) {
+            clearInterval(pollTimerRef.current);
+            pollTimerRef.current = null;
+        }
         try {
-            const res = await fetch(`/api/transactions/${orderIdToCheck}/sync-status`, {
-                method: 'GET',
-                headers: {
-                    Accept: 'application/json',
-                },
-                credentials: 'same-origin',
-            });
-            const json = await res.json();
-            if (!res.ok) {
-                setErrorMessage(json?.message || 'Gagal memeriksa status pembayaran.');
-                return;
-            }
-            const status = json?.data?.status_pembayaran;
-            if (status === 'success') {
-                const productQuery = product?.id ? `product_id=${product.id}&` : '';
-                router.visit(`/checkout/sukses?${productQuery}order_id=${encodeURIComponent(orderIdToCheck)}`);
-            } else {
-                setStatusMessage(`Status transaksi #${orderIdToCheck}: ${status || 'pending'}. Silakan selesaikan pembayaran.`);
+            if (window.snap && typeof window.snap.hide === 'function') {
+                window.snap.hide();
             }
         } catch {
-            setErrorMessage('Terjadi kesalahan jaringan saat memeriksa status pembayaran.');
-        } finally {
-            setCheckingStatus(false);
+            // Ignore Snap hide errors when not actively embedded
         }
-    };
+        const container = document.getElementById('snap-container');
+        if (container) {
+            container.innerHTML = '';
+        }
+        embeddedTokenRef.current = null;
+        setEmbedded(false);
+    }, []);
+
+    const redirectToSuccess = useCallback(
+        (orderIdToVisit) => {
+            if (redirectingRef.current) return;
+            redirectingRef.current = true;
+            cleanupSnap();
+            const productQuery = product?.id ? `product_id=${product.id}&` : '';
+            router.visit(`/checkout/sukses?${productQuery}order_id=${encodeURIComponent(orderIdToVisit)}`, {
+                replace: true,
+            });
+        },
+        [cleanupSnap, product?.id]
+    );
+
+    const syncAndCheckStatus = useCallback(
+        async (orderIdToCheck, { silent = false } = {}) => {
+            if (!orderIdToCheck || redirectingRef.current) return;
+            if (!silent) {
+                setCheckingStatus(true);
+                setErrorMessage('');
+            }
+            try {
+                const res = await fetch(`/api/transactions/${encodeURIComponent(orderIdToCheck)}/sync-status`, {
+                    method: 'GET',
+                    headers: { Accept: 'application/json' },
+                    credentials: 'same-origin',
+                });
+                const json = await res.json().catch(() => ({}));
+                if (!res.ok) {
+                    if (!silent) {
+                        setErrorMessage(json?.message || 'Gagal memeriksa status pembayaran.');
+                    }
+                    return;
+                }
+                const status = json?.data?.status_pembayaran;
+                if (status === 'success' || status === 'settlement' || status === 'capture' || json?.data?.is_paid) {
+                    redirectToSuccess(orderIdToCheck);
+                    return;
+                }
+                if (['failed', 'expired', 'cancelled'].includes(status)) {
+                    cleanupSnap();
+                    setErrorMessage(`Transaksi #${orderIdToCheck} berstatus ${status}. Silakan muat ulang untuk mencoba lagi.`);
+                    return;
+                }
+                if (!silent) {
+                    setStatusMessage(`Status transaksi #${orderIdToCheck}: ${status || 'pending'}. Silakan selesaikan pembayaran.`);
+                }
+            } catch {
+                if (!silent) {
+                    setErrorMessage('Terjadi kesalahan jaringan saat memeriksa status pembayaran.');
+                }
+            } finally {
+                if (!silent) {
+                    setCheckingStatus(false);
+                }
+            }
+        },
+        [cleanupSnap, redirectToSuccess]
+    );
 
     // Load Midtrans Snap.js dynamically when client_key is available
     useEffect(() => {
@@ -72,8 +131,9 @@ export default function Qris({ product = null, midtrans = {} }) {
 
         const existingScript = document.querySelector('script[data-midtrans-snap="true"]');
         if (existingScript) {
-            existingScript.addEventListener('load', () => setSnapReady(true));
-            return;
+            const onLoad = () => setSnapReady(true);
+            existingScript.addEventListener('load', onLoad);
+            return () => existingScript.removeEventListener('load', onLoad);
         }
 
         const script = document.createElement('script');
@@ -89,10 +149,43 @@ export default function Qris({ product = null, midtrans = {} }) {
         document.body.appendChild(script);
     }, [midtrans?.client_key, midtrans?.snap_js_url]);
 
-    // Automatically create checkout & embed payment methods directly on page load
-    const startCheckoutAndEmbed = async () => {
+    // Cleanup Snap & polling timer on unmount
+    useEffect(() => {
+        return () => {
+            cleanupSnap();
+        };
+    }, [cleanupSnap]);
+
+    // Poll transaction status gently while waiting for Midtrans payment completion
+    useEffect(() => {
+        if (!orderData?.order_id || redirectingRef.current) return;
+
+        if (pollTimerRef.current) {
+            clearInterval(pollTimerRef.current);
+        }
+
+        pollTimerRef.current = setInterval(() => {
+            syncAndCheckStatus(orderData.order_id, { silent: true });
+        }, 4000);
+
+        return () => {
+            if (pollTimerRef.current) {
+                clearInterval(pollTimerRef.current);
+                pollTimerRef.current = null;
+            }
+        };
+    }, [orderData?.order_id, syncAndCheckStatus]);
+
+    // Create or reuse pending checkout & embed Snap cleanly once
+    const startCheckoutAndEmbed = useCallback(async () => {
         if (!authUser) {
             router.visit('/login');
+            return;
+        }
+
+        if (!product?.id) {
+            setLoading(false);
+            setErrorMessage('Produk tidak dipilih atau tidak ditemukan.');
             return;
         }
 
@@ -109,14 +202,16 @@ export default function Qris({ product = null, midtrans = {} }) {
                     'X-CSRF-TOKEN': getCsrfToken(),
                 },
                 credentials: 'same-origin',
-                body: JSON.stringify(
-                    product?.id ? { id_produk: product.id } : {}
-                ),
+                body: JSON.stringify({ id_produk: product.id }),
             });
 
-            const json = await res.json();
+            const json = await res.json().catch(() => ({}));
 
             if (!res.ok) {
+                if (res.status === 422 && (json?.message || '').toLowerCase().includes('sudah memiliki akses')) {
+                    router.visit('/kursus-saya', { replace: true });
+                    return;
+                }
                 setErrorMessage(json?.message || 'Gagal memproses checkout Midtrans.');
                 setLoading(false);
                 return;
@@ -124,57 +219,74 @@ export default function Qris({ product = null, midtrans = {} }) {
 
             const data = json?.data;
             if (data?.is_free) {
-                const productQuery = product?.id ? `?product_id=${product.id}` : '';
-                router.visit(`/checkout/sukses${productQuery}`);
+                router.visit(`/checkout/sukses?product_id=${product.id}`, { replace: true });
                 return;
             }
 
             setOrderData(data);
 
-            if (window.snap && data?.snap_token) {
-                const container = document.getElementById('snap-container');
-                if (container && typeof window.snap.embed === 'function') {
-                    container.innerHTML = '';
-                    setEmbedded(true);
-                    setLoading(false);
-                    window.snap.embed(data.snap_token, {
-                        embedId: 'snap-container',
-                        onSuccess: () => {
-                            syncAndCheckStatus(data.order_id);
-                        },
-                        onPending: () => {
-                            setStatusMessage(`Menunggu pembayaran untuk Order #${data.order_id}.`);
-                        },
-                        onError: () => {
-                            setErrorMessage('Pembayaran gagal atau dibatalkan.');
-                        },
-                        onClose: () => {
-                            setStatusMessage(`Silakan selesaikan pembayaran atau cek status Order #${data.order_id}.`);
-                        },
-                    });
-                } else {
-                    setLoading(false);
-                    window.snap.pay(data.snap_token, {
-                        onSuccess: () => syncAndCheckStatus(data.order_id),
-                        onPending: () => setStatusMessage(`Menunggu pembayaran untuk Order #${data.order_id}.`),
-                        onError: () => setErrorMessage('Pembayaran gagal atau dibatalkan.'),
-                    });
-                }
-            } else {
+            if (!window.snap || !data?.snap_token) {
                 setLoading(false);
                 setErrorMessage('Token Midtrans belum tersedia. Pastikan MIDTRANS_CLIENT_KEY dan MIDTRANS_SERVER_KEY sudah diisi di .env.');
+                return;
+            }
+
+            // Prevent embedding duplicate Snap iframes for the same token
+            if (embeddedTokenRef.current === data.snap_token) {
+                setLoading(false);
+                return;
+            }
+
+            const container = document.getElementById('snap-container');
+            if (container && typeof window.snap.embed === 'function') {
+                try {
+                    if (typeof window.snap.hide === 'function') {
+                        window.snap.hide();
+                    }
+                } catch {
+                    // Ignore when nothing embedded yet
+                }
+                container.innerHTML = '';
+                embeddedTokenRef.current = data.snap_token;
+                setEmbedded(true);
+                setLoading(false);
+
+                window.snap.embed(data.snap_token, {
+                    embedId: 'snap-container',
+                    onSuccess: () => {
+                        setStatusMessage(`Pembayaran diterima untuk Order #${data.order_id}. Memverifikasi dan membuka akses...`);
+                        syncAndCheckStatus(data.order_id);
+                    },
+                    onPending: () => {
+                        setStatusMessage(`Menunggu pembayaran untuk Order #${data.order_id}. Setelah selesai membayar, halaman akan otomatis berpindah.`);
+                    },
+                    onError: () => {
+                        setErrorMessage('Pembayaran gagal atau dibatalkan.');
+                    },
+                    onClose: () => {
+                        setStatusMessage(`Silakan selesaikan pembayaran atau klik Cek Status Pembayaran untuk Order #${data.order_id}.`);
+                    },
+                });
+            } else {
+                embeddedTokenRef.current = data.snap_token;
+                setLoading(false);
+                window.snap.pay(data.snap_token, {
+                    onSuccess: () => syncAndCheckStatus(data.order_id),
+                    onPending: () => setStatusMessage(`Menunggu pembayaran untuk Order #${data.order_id}.`),
+                    onError: () => setErrorMessage('Pembayaran gagal atau dibatalkan.'),
+                });
             }
         } catch {
             setLoading(false);
             setErrorMessage('Tidak dapat terhubung ke server pembayaran Midtrans.');
         }
-    };
+    }, [authUser, product?.id, syncAndCheckStatus]);
 
     useEffect(() => {
         if (!snapReady || initializedRef.current) return;
         initializedRef.current = true;
         startCheckoutAndEmbed();
-    }, [snapReady]);
+    }, [snapReady, startCheckoutAndEmbed]);
 
     return (
         <div className="min-h-screen flex flex-col bg-[#F4F8FC] text-[#0A1D33] font-sans">
@@ -186,7 +298,7 @@ export default function Qris({ product = null, midtrans = {} }) {
                 <div className="max-w-7xl mx-auto px-6 md:px-14 py-8 space-y-5">
                     <div className="space-y-1.5">
                         <p className="text-[11px] text-[#8FA8C2]">
-                            <Link href="/kursus" className="hover:text-white">Kursus</Link> / {itemTitle} / Pembayaran
+                            <Link href={backHref} className="hover:text-white">{itemCategory}</Link> / {itemTitle} / Pembayaran
                         </p>
                         <h1 className="text-3xl font-bold text-white">Pilih Metode Pembayaran</h1>
                         <p className="text-sm text-[#AFC4D8]">
@@ -261,7 +373,7 @@ export default function Qris({ product = null, midtrans = {} }) {
                                     href={backHref}
                                     className="text-xs font-bold text-[#0D7377] hover:underline"
                                 >
-                                    &larr; Kembali ke detail kursus
+                                    &larr; Kembali ke detail item
                                 </Link>
 
                                 {orderData?.order_id && (
@@ -288,7 +400,7 @@ export default function Qris({ product = null, midtrans = {} }) {
 
                             <div className="flex items-center gap-3 pb-4 border-b border-[#CFE0EE]">
                                 <img
-                                    src="/images/figma/hero-about.png"
+                                    src={product?.thumbnail_url || '/images/figma/hero-about.png'}
                                     alt={itemTitle}
                                     className="w-14 h-14 rounded-lg object-cover shrink-0"
                                 />
@@ -300,7 +412,7 @@ export default function Qris({ product = null, midtrans = {} }) {
                             </div>
 
                             <div className="space-y-2 text-xs pb-4 border-b border-[#CFE0EE]">
-                                <div className="flex justify-between"><span className="text-[#5A6B7F]">Harga kursus</span><span className="font-bold">{formattedPrice}</span></div>
+                                <div className="flex justify-between"><span className="text-[#5A6B7F]">Harga item</span><span className="font-bold">{formattedPrice}</span></div>
                                 <div className="flex justify-between"><span className="text-[#5A6B7F]">Biaya tambahan</span><span className="font-bold">Rp0</span></div>
                                 <div className="flex justify-between pt-1"><span className="text-[#5A6B7F]">Total</span><span className="text-base font-bold">{formattedPrice}</span></div>
                             </div>

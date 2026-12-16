@@ -3,9 +3,9 @@ const LEVEL_MAP = {
     PEMULA: 'Pemula',
     INTERMEDIATE: 'Menengah',
     MENENGAH: 'Menengah',
-    ADVANCED: 'Lanjut',
-    LANJUTAN: 'Lanjut',
-    LANJUT: 'Lanjut',
+    ADVANCED: 'Lanjutan',
+    LANJUTAN: 'Lanjutan',
+    LANJUT: 'Lanjutan',
 };
 
 export function formatLevelLabel(rawLevel, fallback = 'Pemula') {

@@ -13,6 +13,9 @@ return [
     'merchant_id' => env('MIDTRANS_MERCHANT_ID', ''),
     'client_key' => env('MIDTRANS_CLIENT_KEY', ''),
     'server_key' => env('MIDTRANS_SERVER_KEY', ''),
+    'signature_key' => env('MIDTRANS_SIGNATURE_KEY', ''),
+    'production_server_key' => env('MIDTRANS_PRODUCTION_SERVER_KEY', ''),
+    'allow_sandbox_api_fallback' => env('MIDTRANS_ALLOW_SANDBOX_API_FALLBACK', null),
 
     'is_production' => (bool) env('MIDTRANS_IS_PRODUCTION', false),
     'is_sanitized' => (bool) env('MIDTRANS_IS_SANITIZED', true),

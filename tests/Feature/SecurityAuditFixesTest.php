@@ -5,7 +5,6 @@ namespace Tests\Feature;
 use App\Models\AksesProduk;
 use App\Models\DetailTransaksi;
 use App\Models\KategoriProduk;
-use App\Models\Portofolio;
 use App\Models\Produk;
 use App\Models\ProdukMateri;
 use App\Models\Transaksi;
@@ -19,6 +18,7 @@ use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Password;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\URL;
 use Laravel\Sanctum\Sanctum;
 use Tests\TestCase;
@@ -329,17 +329,11 @@ class SecurityAuditFixesTest extends TestCase
             'level' => 'BEGINNER, INTERMEDIATE',
             'harga' => 10000,
         ]);
-        $legacyPorto = Portofolio::create([
-            'judul_proyek' => 'Legacy Project',
-            'level' => 'ADVANCED',
-            'deskripsi' => 'Desc',
-        ]);
 
         $migration = require base_path('database/migrations/2026_12_13_100000_standardize_product_and_portfolio_levels.php');
         $migration->up();
 
         $this->assertSame('Menengah', $legacyProd->fresh()->level);
-        $this->assertSame('Lanjutan', $legacyPorto->fresh()->level);
 
         // Admin API accepts English aliases and stores Indonesian canonical tags, rejects invalid levels
         Sanctum::actingAs($admin);
@@ -406,5 +400,253 @@ class SecurityAuditFixesTest extends TestCase
                 '*' => ['id', 'nama_produk', 'level', 'is_unlocked', 'materis_count'],
             ],
         ]);
+    }
+
+    public function test_proyek_detail_page_works_hides_private_files_and_catalog_sorting_works(): void
+    {
+        $this->assertFalse(Schema::hasTable('portofolios'));
+
+        $katProjects = KategoriProduk::create(['nama_kategori' => 'Projects']);
+
+        $oldCheap = Produk::create([
+            'id_kategori' => $katProjects->id,
+            'nama_produk' => 'Proyek Lama Gratis',
+            'level' => 'Pemula',
+            'format' => 'Rangkaian + Kode',
+            'harga' => 0,
+            'deskripsi' => 'Proyek gratis 1',
+            'file_url' => 'digital-products/rahasia-1.zip',
+            'pdf_url' => 'product-pdfs/rahasia-1.pdf',
+        ]);
+        $oldCheap->forceFill(['created_at' => now()->subDays(5)])->save();
+
+        $newExpensive = Produk::create([
+            'id_kategori' => $katProjects->id,
+            'nama_produk' => 'Proyek Baru Berbayar',
+            'level' => 'Lanjutan',
+            'format' => 'ESP32 • MQTT • Grafana',
+            'harga' => 250000,
+            'deskripsi' => 'Proyek berbayar 2',
+            'file_url' => 'digital-products/rahasia-2.zip',
+            'pdf_url' => 'product-pdfs/rahasia-2.pdf',
+        ]);
+        $newExpensive->forceFill(['created_at' => now()])->save();
+
+        // /proyek and /proyek/{id} load from produks (Projects) and omit private file_url / pdf_url
+        $this->get('/proyek')
+            ->assertOk()
+            ->assertInertia(fn ($page) => $page
+                ->component('Proyek')
+                ->has('initialProjects', 2)
+                ->missing('initialProjects.0.file_url')
+                ->missing('initialProjects.0.pdf_url')
+            );
+
+        $this->get("/proyek/{$newExpensive->id}")
+            ->assertOk()
+            ->assertInertia(fn ($page) => $page
+                ->component('Proyek/Detail')
+                ->where('initialProject.id', $newExpensive->id)
+                ->missing('initialProject.file_url')
+                ->missing('initialProject.pdf_url')
+            );
+
+        // Sorting & level filtering on /api/projects
+        $this->getJson('/api/projects?sort=latest')
+            ->assertOk()
+            ->assertJsonPath('data.0.id', $newExpensive->id);
+
+        $this->getJson('/api/projects?sort=oldest')
+            ->assertOk()
+            ->assertJsonPath('data.0.id', $oldCheap->id);
+
+        $this->getJson('/api/projects?sort=price_low')
+            ->assertOk()
+            ->assertJsonPath('data.0.id', $oldCheap->id);
+
+        $this->getJson('/api/projects?sort=price_high')
+            ->assertOk()
+            ->assertJsonPath('data.0.id', $newExpensive->id);
+
+        $this->getJson('/api/projects?level=Lanjutan')
+            ->assertOk()
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.id', $newExpensive->id);
+    }
+
+    public function test_free_course_claim_persists_across_refresh_and_appears_in_kursus_saya(): void
+    {
+        $user = User::factory()->create(['role' => 'Customer']);
+        $katCourse = KategoriProduk::create(['nama_kategori' => 'Courses']);
+        $freeCourse = Produk::create([
+            'id_kategori' => $katCourse->id,
+            'nama_produk' => 'Pengantar IoT Gratis',
+            'level' => 'Pemula',
+            'format' => '4 materi',
+            'deskripsi' => 'Kursus pengantar gratis.',
+            'harga' => 0,
+        ]);
+
+        // Before claiming: initialIsUnlocked is false and Kursus Saya is empty
+        $this->actingAs($user)->get("/kursus/{$freeCourse->id}")
+            ->assertOk()
+            ->assertInertia(fn ($page) => $page
+                ->component('Admin/ProdukDetail')
+                ->where('initialIsUnlocked', false)
+            );
+
+        // Claim free course via API
+        Sanctum::actingAs($user);
+        $this->postJson("/api/products/{$freeCourse->id}/claim-free")
+            ->assertOk()
+            ->assertJsonPath('data.is_unlocked', true);
+
+        // After refresh: initialIsUnlocked stays true and appears in /kursus-saya
+        $this->actingAs($user)->get("/kursus/{$freeCourse->id}")
+            ->assertOk()
+            ->assertInertia(fn ($page) => $page
+                ->where('initialIsUnlocked', true)
+            );
+
+        $this->actingAs($user)->get('/kursus-saya')
+            ->assertOk()
+            ->assertInertia(fn ($page) => $page
+                ->has('initialCourses', 1)
+                ->where('initialCourses.0.id', $freeCourse->id)
+            );
+    }
+
+    public function test_checkout_reuses_active_pending_snap_token_and_sandbox_webhook_fallback_unlocks_content(): void
+    {
+        Config::set('midtrans.server_key', 'SB-Mid-server-AUDITKEY');
+        Config::set('midtrans.client_key', 'SB-Mid-client-AUDITKEY');
+        Config::set('midtrans.is_production', false);
+        Config::set('midtrans.allow_sandbox_api_fallback', true);
+
+        $user = User::factory()->create(['role' => 'Customer']);
+        $katCourse = KategoriProduk::create(['nama_kategori' => 'Courses']);
+        $course = Produk::create([
+            'id_kategori' => $katCourse->id,
+            'nama_produk' => 'ESP32 Premium',
+            'level' => 'Menengah',
+            'harga' => 99000,
+        ]);
+
+        Http::fake([
+            'https://app.sandbox.midtrans.com/snap/v1/transactions' => Http::response([
+                'token' => 'snap-token-first-only',
+                'redirect_url' => 'https://app.sandbox.midtrans.com/snap/v2/vtweb/snap-token-first-only',
+            ], 201),
+            'https://api.sandbox.midtrans.com/v2/*/status' => function ($request) {
+                preg_match('#/v2/([^/]+)/status#', $request->url(), $matches);
+
+                return Http::response([
+                    'order_id' => $matches[1] ?? '',
+                    'transaction_status' => 'settlement',
+                    'gross_amount' => '99000.00',
+                    'payment_type' => 'bank_transfer',
+                ], 200);
+            },
+        ]);
+
+        Sanctum::actingAs($user);
+
+        // First checkout creates transaction & calls Snap once
+        $firstRes = $this->postJson('/api/checkout', ['id_produk' => $course->id])->assertStatus(201);
+        $orderId = $firstRes->json('data.order_id');
+        $this->assertSame('snap-token-first-only', $firstRes->json('data.snap_token'));
+
+        // Refreshing checkout page reuses the exact same order_id & snap_token (no duplicate transaction!)
+        $secondRes = $this->postJson('/api/checkout', ['id_produk' => $course->id])->assertOk();
+        $this->assertSame($orderId, $secondRes->json('data.order_id'));
+        $this->assertSame('snap-token-first-only', $secondRes->json('data.snap_token'));
+        $this->assertTrue((bool) $secondRes->json('data.reused'));
+        $this->assertSame(1, Transaksi::where('id_user', $user->id)->count());
+
+        // Sandbox webhook with mismatched signature (e.g. signed by Midtrans prod key) verifies via Core API and unlocks!
+        $this->postJson('/api/payment/notification', [
+            'order_id' => $orderId,
+            'status_code' => '200',
+            'gross_amount' => '99000.00',
+            'signature_key' => 'sandbox-mismatched-signature-key',
+            'transaction_status' => 'settlement',
+            'payment_type' => 'bank_transfer',
+        ])->assertOk()
+            ->assertJsonPath('status_pembayaran', 'success');
+
+        $this->assertDatabaseHas('transaksis', [
+            'order_id' => $orderId,
+            'status_pembayaran' => 'success',
+        ]);
+        $this->assertDatabaseHas('akses_produks', [
+            'id_user' => $user->id,
+            'id_produk' => $course->id,
+            'status_akses' => 'Unlocked',
+        ]);
+
+        // Visiting /checkout/qris for already-unlocked course redirects cleanly to /kursus-saya
+        $this->actingAs($user)
+            ->get("/checkout/qris?product_id={$course->id}")
+            ->assertRedirect(route('kursus-saya'));
+    }
+
+    public function test_webhook_accepts_dedicated_midtrans_signature_key_and_surfaces_core_api_access_denied(): void
+    {
+        Config::set('midtrans.server_key', 'SB-Mid-server-SNAPONLY');
+        Config::set('midtrans.signature_key', 'Mid-sig-DEDICATEDKEY');
+        Config::set('midtrans.is_production', false);
+
+        $user = User::factory()->create(['role' => 'Customer']);
+        $katCourse = KategoriProduk::create(['nama_kategori' => 'Courses']);
+        $course = Produk::create([
+            'id_kategori' => $katCourse->id,
+            'nama_produk' => 'Course Dedicated SigKey',
+            'level' => 'Pemula',
+            'harga' => 99000,
+        ]);
+
+        $orderId = 'TRX-SIGKEY-TEST-01';
+        $trx = Transaksi::create([
+            'order_id' => $orderId,
+            'id_user' => $user->id,
+            'total_harga' => 99000,
+            'status_pembayaran' => 'pending',
+            'tanggal_transaksi' => now(),
+        ]);
+        DetailTransaksi::create([
+            'id_transaksi' => $trx->id,
+            'id_produk' => $course->id,
+            'harga_satuan' => 99000,
+        ]);
+
+        // Signed with dedicated MIDTRANS_SIGNATURE_KEY (not MIDTRANS_SERVER_KEY)
+        $sig = hash('sha512', $orderId.'200'.'99000.00'.'Mid-sig-DEDICATEDKEY');
+
+        $this->postJson('/api/payment/notification', [
+            'order_id' => $orderId,
+            'status_code' => '200',
+            'gross_amount' => '99000.00',
+            'signature_key' => $sig,
+            'transaction_status' => 'settlement',
+            'payment_type' => 'bank_transfer',
+        ])->assertOk()
+            ->assertJsonPath('status_pembayaran', 'success');
+
+        $this->assertDatabaseHas('akses_produks', [
+            'id_user' => $user->id,
+            'id_produk' => $course->id,
+            'status_akses' => 'Unlocked',
+        ]);
+
+        // Core API 403 Access denied surfaces an informative 502 error instead of silently staying pending
+        Http::fake([
+            "https://api.sandbox.midtrans.com/v2/{$orderId}/status" => Http::response([
+                'error' => 'Access denied',
+            ], 403),
+        ]);
+
+        Sanctum::actingAs($user);
+        $this->getJson("/api/transactions/{$orderId}/sync-status")
+            ->assertStatus(502);
     }
 }

@@ -5,6 +5,7 @@ namespace Tests\Feature\Auth;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Config;
 use Laravel\Socialite\Facades\Socialite;
 use Laravel\Socialite\Two\GoogleProvider;
 use Laravel\Socialite\Two\User as SocialiteUser;
@@ -24,10 +25,25 @@ class GoogleSsoTest extends TestCase
 
     public function test_redirect_to_google_returns_redirect(): void
     {
+        Config::set('services.google.client_id', 'test-google-client-id');
+        Config::set('services.google.client_secret', 'test-google-client-secret');
+        Config::set('services.google.redirect', 'http://technova.test/auth/google/callback');
+
         $response = $this->get('/auth/google');
 
         $response->assertRedirect();
         $this->assertStringContainsString('accounts.google.com', $response->getTargetUrl());
+    }
+
+    public function test_redirect_to_google_without_credentials_redirects_to_login_with_error(): void
+    {
+        Config::set('services.google.client_id', null);
+        Config::set('services.google.client_secret', null);
+
+        $response = $this->get('/auth/google');
+
+        $response->assertRedirect(route('login'))
+            ->assertSessionHas('error');
     }
 
     public function test_google_callback_registers_new_user_and_logs_in(): void

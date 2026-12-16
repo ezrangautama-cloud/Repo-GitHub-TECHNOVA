@@ -16,6 +16,11 @@ class GoogleController extends Controller
      */
     public function redirect()
     {
+        if (empty(config('services.google.client_id')) || empty(config('services.google.client_secret'))) {
+            return redirect()->route('login')
+                ->with('error', 'Sign in with Google belum dikonfigurasi. Lengkapi GOOGLE_CLIENT_ID dan GOOGLE_CLIENT_SECRET pada file .env.');
+        }
+
         return Socialite::driver('google')->redirect();
     }
 

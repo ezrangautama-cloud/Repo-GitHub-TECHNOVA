@@ -114,8 +114,66 @@ class PaymentController extends Controller
             ]);
         }
 
-        $orderId = 'TRX-'.now()->format('YmdHis').'-'.strtoupper(Str::random(5));
         $preferredMethod = $request->validated('metode_pembayaran');
+        $targetProductIds = $payableProducts->pluck('id')->sort()->values()->all();
+
+        // Reuse active non-expired pending transaction for the exact same items to prevent duplicate Snap tokens on refresh
+        $existingPending = $user->transaksis()
+            ->with('detailTransaksis')
+            ->where('status_pembayaran', 'pending')
+            ->whereNotNull('snap_token')
+            ->where('snap_token', '!=', '')
+            ->where(function ($query): void {
+                $query->whereNull('expired_at')
+                    ->orWhere('expired_at', '>', now());
+            })
+            ->latest('id')
+            ->get()
+            ->first(function (Transaksi $trx) use ($targetProductIds, $totalHarga, $preferredMethod): bool {
+                $trxProductIds = $trx->detailTransaksis->pluck('id_produk')->sort()->values()->all();
+
+                if ($trxProductIds !== $targetProductIds) {
+                    return false;
+                }
+
+                if (abs((float) $trx->total_harga - $totalHarga) > 0.01) {
+                    return false;
+                }
+
+                if ($preferredMethod !== null && $trx->metode_pembayaran !== $preferredMethod) {
+                    return false;
+                }
+
+                return true;
+            });
+
+        if ($existingPending !== null) {
+            return response()->json([
+                'message' => 'Melanjutkan sesi pembayaran yang masih aktif.',
+                'data' => [
+                    'order_id' => $existingPending->order_id,
+                    'reused' => true,
+                    'total_harga' => (float) $existingPending->total_harga,
+                    'status_pembayaran' => $existingPending->status_pembayaran,
+                    'metode_pembayaran' => $existingPending->metode_pembayaran,
+                    'expired_at' => $existingPending->expired_at?->toIso8601String(),
+                    'snap_token' => $existingPending->snap_token,
+                    'snap_redirect_url' => $existingPending->snap_redirect_url,
+                    'client_key' => config('midtrans.client_key'),
+                    'snap_js_url' => config('midtrans.snap_js_url'),
+                    'items' => $payableProducts->map(fn (Produk $p): array => [
+                        'id_produk' => $p->id,
+                        'nama_produk' => $p->nama_produk,
+                        'kategori' => $p->kategori?->nama_kategori,
+                        'level' => $p->level,
+                        'format' => $p->format,
+                        'harga' => (float) $p->harga,
+                    ]),
+                ],
+            ]);
+        }
+
+        $orderId = 'TRX-'.now()->format('YmdHis').'-'.strtoupper(Str::random(5));
         $expiredAt = now()->addHour();
 
         $transaksi = DB::transaction(function () use ($user, $payableProducts, $totalHarga, $orderId, $preferredMethod, $expiredAt): Transaksi {

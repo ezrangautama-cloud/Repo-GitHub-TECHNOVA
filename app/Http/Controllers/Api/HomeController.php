@@ -3,10 +3,8 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
-use App\Models\Portofolio;
 use App\Models\Produk;
 use Illuminate\Http\JsonResponse;
-use Illuminate\Http\Request;
 
 class HomeController extends Controller
 {
@@ -15,7 +13,26 @@ class HomeController extends Controller
      */
     public function index(): JsonResponse
     {
-        $portofolios = Portofolio::latest()->take(3)->get();
+        $featuredProjects = Produk::with('kategori')
+            ->whereHas('kategori', function ($query): void {
+                $query->where('nama_kategori', 'Projects');
+            })
+            ->latest()
+            ->take(3)
+            ->get()
+            ->map(function (Produk $project): array {
+                return [
+                    'id' => $project->id,
+                    'nama_produk' => $project->nama_produk,
+                    'level' => $project->level,
+                    'format' => $project->format,
+                    'deskripsi' => $project->deskripsi,
+                    'harga' => (float) $project->harga,
+                    'is_free' => (float) $project->harga <= 0,
+                    'thumbnail_url' => $project->thumbnail_url,
+                    'kategori' => $project->kategori?->nama_kategori,
+                ];
+            });
 
         $services = Produk::with('kategori')
             ->whereHas('kategori', function ($query): void {
@@ -24,7 +41,7 @@ class HomeController extends Controller
             ->latest()
             ->take(4)
             ->get()
-            ->each(fn (Produk $s) => $s->makeHidden('file_url'));
+            ->each(fn (Produk $s) => $s->makeHidden(['file_url', 'pdf_url']));
 
         $courses = Produk::with('kategori')
             ->whereHas('kategori', function ($query): void {
@@ -49,38 +66,10 @@ class HomeController extends Controller
         return response()->json([
             'message' => 'Homepage data retrieved successfully',
             'data' => [
-                'featured_portofolios' => $portofolios,
+                'featured_projects' => $featuredProjects,
                 'featured_services' => $services,
                 'featured_courses' => $courses,
             ],
-        ]);
-    }
-
-    /**
-     * Tampilkan seluruh daftar portofolio / proyek.
-     */
-    public function portfolios(Request $request): JsonResponse
-    {
-        $query = Portofolio::query();
-
-        if ($request->filled('q')) {
-            $searchTerm = (string) $request->input('q');
-            $query->where(function ($q) use ($searchTerm) {
-                $q->where('judul_proyek', 'like', "%{$searchTerm}%")
-                    ->orWhere('deskripsi', 'like', "%{$searchTerm}%")
-                    ->orWhere('teknologi', 'like', "%{$searchTerm}%");
-            });
-        }
-
-        if ($request->filled('category')) {
-            $query->where('kategori', 'like', '%'.$request->input('category').'%');
-        }
-
-        $portofolios = $query->latest()->get();
-
-        return response()->json([
-            'message' => 'Portfolios retrieved successfully',
-            'data' => $portofolios,
         ]);
     }
 }

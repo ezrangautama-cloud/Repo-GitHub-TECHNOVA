@@ -3,6 +3,7 @@
 use App\Support\LevelNormalizer;
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration
 {
@@ -25,19 +26,21 @@ return new class extends Migration
                 }
             });
 
-        DB::table('portofolios')
-            ->select(['id', 'level'])
-            ->whereNotNull('level')
-            ->orderBy('id')
-            ->each(function (object $row): void {
-                $normalized = LevelNormalizer::normalize((string) $row->level);
+        if (Schema::hasTable('portofolios')) {
+            DB::table('portofolios')
+                ->select(['id', 'level'])
+                ->whereNotNull('level')
+                ->orderBy('id')
+                ->each(function (object $row): void {
+                    $normalized = LevelNormalizer::normalize((string) $row->level);
 
-                if (in_array($normalized, LevelNormalizer::CANONICAL_LEVELS, true)) {
-                    DB::table('portofolios')
-                        ->where('id', $row->id)
-                        ->update(['level' => $normalized]);
-                }
-            });
+                    if (in_array($normalized, LevelNormalizer::CANONICAL_LEVELS, true)) {
+                        DB::table('portofolios')
+                            ->where('id', $row->id)
+                            ->update(['level' => $normalized]);
+                    }
+                });
+        }
     }
 
     /**

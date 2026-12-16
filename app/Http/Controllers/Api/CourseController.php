@@ -73,6 +73,7 @@ class CourseController extends Controller
                 'materis_count' => $course->materis_count ?? 0,
                 'is_unlocked' => $isUnlocked,
                 'video_url' => $isUnlocked ? $course->file_url : null,
+                'created_at' => $course->created_at?->toIso8601String(),
             ];
         });
 

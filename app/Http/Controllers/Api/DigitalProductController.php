@@ -76,6 +76,7 @@ class DigitalProductController extends Controller
                 'materis_count' => $product->materis_count ?? 0,
                 'is_unlocked' => $isUnlocked,
                 'download_url' => $isUnlocked ? url("/api/digital-products/{$product->id}/download") : null,
+                'created_at' => $product->created_at?->toIso8601String(),
             ];
         });
 

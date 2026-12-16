@@ -32,7 +32,7 @@ class LevelNormalizer
         return match ($lower) {
             'pemula', 'beginner' => 'Pemula',
             'menengah', 'intermediate', 'beginner, intermediate' => 'Menengah',
-            'lanjutan', 'advanced', 'intermediate, advanced' => 'Lanjutan',
+            'lanjut', 'lanjutan', 'advanced', 'intermediate, advanced' => 'Lanjutan',
             default => $trimmed,
         };
     }

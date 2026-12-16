@@ -4,7 +4,6 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Models\PesanLead;
-use App\Models\Portofolio;
 use App\Models\Produk;
 use App\Models\Transaksi;
 use App\Models\User;
@@ -30,7 +29,6 @@ class SearchController extends Controller
                     'courses' => [],
                     'digital_products' => [],
                     'projects' => [],
-                    'portofolios' => [],
                     'services' => [],
                 ],
             ]);
@@ -93,16 +91,6 @@ class SearchController extends Controller
                 'thumbnail_url' => $p->thumbnail_url,
             ]);
 
-        $portofolios = Portofolio::where(function ($query) use ($q): void {
-            $query->where('judul_proyek', 'like', "%{$q}%")
-                ->orWhere('deskripsi', 'like', "%{$q}%")
-                ->orWhere('kategori', 'like', "%{$q}%")
-                ->orWhere('teknologi', 'like', "%{$q}%");
-        })
-            ->latest()
-            ->take($limit)
-            ->get();
-
         $services = Produk::with('kategori')
             ->whereHas('kategori', fn ($query) => $query->whereNotIn('nama_kategori', ['Courses', 'Digital Products', 'Projects']))
             ->where(function ($query) use ($q): void {
@@ -111,9 +99,10 @@ class SearchController extends Controller
             })
             ->latest()
             ->take($limit)
-            ->get();
+            ->get()
+            ->each(fn (Produk $s) => $s->makeHidden(['file_url', 'pdf_url']));
 
-        $totalResults = $courses->count() + $digitalProducts->count() + $projects->count() + $portofolios->count() + $services->count();
+        $totalResults = $courses->count() + $digitalProducts->count() + $projects->count() + $services->count();
 
         return response()->json([
             'message' => 'Pencarian global berhasil.',
@@ -123,14 +112,13 @@ class SearchController extends Controller
                 'courses' => $courses,
                 'digital_products' => $digitalProducts,
                 'projects' => $projects,
-                'portofolios' => $portofolios,
                 'services' => $services,
             ],
         ]);
     }
 
     /**
-     * Global search across products, portfolios, orders, leads, and users for Admin Console.
+     * Global search across products, orders, leads, and users for Admin Console.
      */
     public function adminSearch(Request $request): JsonResponse
     {
@@ -144,7 +132,6 @@ class SearchController extends Controller
                     'query' => $q,
                     'total_results' => 0,
                     'products' => [],
-                    'portofolios' => [],
                     'transactions' => [],
                     'leads' => [],
                     'users' => [],
@@ -157,15 +144,6 @@ class SearchController extends Controller
                 $query->where('nama_produk', 'like', "%{$q}%")
                     ->orWhere('deskripsi', 'like', "%{$q}%");
             })
-            ->latest()
-            ->take($limit)
-            ->get();
-
-        $portofolios = Portofolio::where(function ($query) use ($q): void {
-            $query->where('judul_proyek', 'like', "%{$q}%")
-                ->orWhere('kategori', 'like', "%{$q}%")
-                ->orWhere('teknologi', 'like', "%{$q}%");
-        })
             ->latest()
             ->take($limit)
             ->get();
@@ -202,7 +180,7 @@ class SearchController extends Controller
             ->take($limit)
             ->get();
 
-        $totalResults = $products->count() + $portofolios->count() + $transactions->count() + $leads->count() + $users->count();
+        $totalResults = $products->count() + $transactions->count() + $leads->count() + $users->count();
 
         return response()->json([
             'message' => 'Pencarian admin berhasil.',
@@ -210,7 +188,6 @@ class SearchController extends Controller
                 'query' => $q,
                 'total_results' => $totalResults,
                 'products' => $products,
-                'portofolios' => $portofolios,
                 'transactions' => $transactions,
                 'leads' => $leads,
                 'users' => $users,

@@ -70,7 +70,7 @@ export default function Index() {
         <div className="font-sans antialiased bg-[#F8FAFC] text-slate-900 min-h-screen flex flex-col selection:bg-cyan-500 selection:text-white">
             <Head title="Alat Rekayasa & Kalkulator Teknik - TECHNOVA" />
 
-            <Navbar active="layanan" />
+            <Navbar active="alat" />
 
             {/* ===================== HERO SECTION ===================== */}
             <section className="bg-[#061426] text-white pt-16 pb-20 px-6 border-b border-slate-800 relative overflow-hidden">

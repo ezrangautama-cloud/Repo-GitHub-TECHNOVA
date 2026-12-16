@@ -6,7 +6,6 @@ use App\Models\AksesProduk;
 use App\Models\DetailTransaksi;
 use App\Models\KategoriProduk;
 use App\Models\PesanLead;
-use App\Models\Portofolio;
 use App\Models\Produk;
 use App\Models\ProdukMateri;
 use App\Models\Transaksi;
@@ -66,13 +65,13 @@ class FigmaAlignmentTest extends TestCase
             'harga' => 99000,
         ]);
 
-        Portofolio::create([
-            'judul_proyek' => 'Audit Kapasitas PLTS',
-            'kategori' => 'Energi',
+        Produk::create([
+            'id_kategori' => $katProjects->id,
+            'nama_produk' => 'Audit Kapasitas PLTS',
             'level' => 'Pemula',
-            'harga' => 0,
+            'format' => 'Solar PV',
             'deskripsi' => 'Studi kasus PLTS pemula.',
-            'teknologi' => 'Solar PV',
+            'harga' => 0,
         ]);
 
         // Indonesian filter "Pemula" matches "BEGINNER" and "Pemula"
@@ -91,10 +90,10 @@ class FigmaAlignmentTest extends TestCase
             ->assertJsonCount(1, 'data')
             ->assertJsonFragment(['nama_produk' => 'Pemantauan Lingkungan ESP32']);
 
-        $this->getJson('/api/portofolios?level=Pemula')
+        $this->getJson('/api/projects?level=Pemula')
             ->assertOk()
             ->assertJsonCount(1, 'data')
-            ->assertJsonFragment(['judul_proyek' => 'Audit Kapasitas PLTS']);
+            ->assertJsonFragment(['nama_produk' => 'Audit Kapasitas PLTS']);
 
         // Global search for "ESP32" finds both course and project
         $searchRes = $this->getJson('/api/search?q=ESP32');

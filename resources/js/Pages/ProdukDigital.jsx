@@ -3,7 +3,9 @@ import { Head, Link } from '@inertiajs/react';
 import Navbar from '@/Components/Navbar';
 import Footer from '@/Components/Footer';
 import HardwareIllustration from '@/Components/HardwareIllustration';
+import FilterDropdown from '@/Components/FilterDropdown';
 import { formatLevelLabel } from '@/utils/formatLevel';
+import { CATALOG_SORT_OPTIONS, formatPriceLabel, parseNumericPrice, sortCatalogItems } from '@/utils/catalogSort';
 
 const FALLBACK_PRODUCTS = [
     {
@@ -38,54 +40,62 @@ const FALLBACK_PRODUCTS = [
 export default function ProdukDigital({ initialProducts = null }) {
     const [selectedLevel, setSelectedLevel] = useState('Semua produk');
     const [searchQuery, setSearchQuery] = useState('');
+    const [sortBy, setSortBy] = useState('latest');
+
+    const mapProductData = (p) => {
+        const hargaNum = parseNumericPrice(p.harga);
+
+        return {
+            id: p.id,
+            nama: p.nama_produk || p.nama,
+            tingkat: formatLevelLabel(p.level || p.tingkat, 'Pemula'),
+            hargaNum,
+            harga: formatPriceLabel(hargaNum),
+            meta: (p.format || p.meta || 'PDF').toUpperCase(),
+            deskripsi: p.deskripsi || '',
+            createdAt: p.created_at || null,
+            href: `/produk-digital/${p.id}`,
+        };
+    };
+
     const [products, setProducts] = useState(() => {
         if (Array.isArray(initialProducts) && initialProducts.length > 0) {
-            return initialProducts.map((p) => ({
-                id: p.id,
-                nama: p.nama_produk || p.nama,
-                tingkat: formatLevelLabel(p.level, 'Semua'),
-                harga: typeof p.harga === 'number' ? `Rp ${Number(p.harga).toLocaleString('id-ID')}` : (p.harga || 'Rp 0'),
-                meta: (p.format || 'PDF').toUpperCase(),
-                deskripsi: p.deskripsi || '',
-                href: `/produk-digital/${p.id}`,
-            }));
+            return initialProducts.map(mapProductData);
         }
-        return FALLBACK_PRODUCTS;
+        return FALLBACK_PRODUCTS.map((item) => ({
+            ...item,
+            hargaNum: parseNumericPrice(item.harga),
+            createdAt: null,
+        }));
     });
 
     useEffect(() => {
         const params = new URLSearchParams();
         if (searchQuery) params.set('q', searchQuery);
         if (selectedLevel !== 'Semua produk') params.set('level', selectedLevel);
+        if (sortBy) params.set('sort', sortBy);
 
         fetch(`/api/digital-products?${params.toString()}`)
             .then((res) => (res.ok ? res.json() : null))
             .then((json) => {
-                if (Array.isArray(json?.data) && json.data.length > 0) {
-                    setProducts(
-                        json.data.map((p) => ({
-                            id: p.id,
-                            nama: p.nama_produk,
-                            tingkat: formatLevelLabel(p.level, 'Semua'),
-                            harga: `Rp ${Number(p.harga || 0).toLocaleString('id-ID')}`,
-                            meta: (p.format || 'PDF').toUpperCase(),
-                            deskripsi: p.deskripsi || '',
-                            href: `/produk-digital/${p.id}`,
-                        }))
-                    );
+                if (Array.isArray(json?.data)) {
+                    setProducts(json.data.map(mapProductData));
                 }
             })
             .catch(() => {});
-    }, [searchQuery, selectedLevel]);
+    }, [searchQuery, selectedLevel, sortBy]);
 
-    const filteredProducts = products.filter((item) => {
-        const matchesSearch = item.nama.toLowerCase().includes(searchQuery.toLowerCase()) ||
-                              item.deskripsi.toLowerCase().includes(searchQuery.toLowerCase());
-        const matchesLevel =
-            selectedLevel === 'Semua produk' ||
-            item.tingkat.toLowerCase().includes(selectedLevel.toLowerCase());
-        return matchesSearch && matchesLevel;
-    });
+    const filteredProducts = sortCatalogItems(
+        products.filter((item) => {
+            const matchesSearch = item.nama.toLowerCase().includes(searchQuery.toLowerCase()) ||
+                                  item.deskripsi.toLowerCase().includes(searchQuery.toLowerCase());
+            const matchesLevel =
+                selectedLevel === 'Semua produk' ||
+                item.tingkat.toLowerCase().includes(selectedLevel.toLowerCase());
+            return matchesSearch && matchesLevel;
+        }),
+        sortBy
+    );
 
     return (
         <div className="font-sans antialiased bg-[#F8FAFC] text-slate-900 min-h-screen flex flex-col selection:bg-cyan-500 selection:text-white">
@@ -150,7 +160,7 @@ export default function ProdukDigital({ initialProducts = null }) {
                 <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-4 mb-8">
                     {/* Level Pills */}
                     <div className="flex flex-wrap items-center gap-2">
-                        {['Semua produk', 'Pemula', 'Menengah', 'Lanjut'].map((lvl) => {
+                        {['Semua produk', 'Pemula', 'Menengah', 'Lanjutan'].map((lvl) => {
                             const isActive = selectedLevel === lvl;
                             return (
                                 <button
@@ -185,12 +195,12 @@ export default function ProdukDigital({ initialProducts = null }) {
                             />
                         </div>
 
-                        <div className="flex items-center gap-1.5 border border-slate-200 bg-white px-3 py-1.5 rounded-xl text-xs font-medium text-slate-700 shadow-2xs shrink-0">
-                            <span>Urutkan: Terbaru</span>
-                            <svg className="w-3.5 h-3.5 text-slate-500" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
-                                <path strokeLinecap="round" strokeLinejoin="round" d="M3 4h13M3 8h9m-9 4h6m4 0l4-4m0 0l4 4m-4-4v12" />
-                            </svg>
-                        </div>
+                        <FilterDropdown
+                            value={sortBy}
+                            onChange={setSortBy}
+                            options={CATALOG_SORT_OPTIONS}
+                            className="shrink-0 min-w-[190px]"
+                        />
                     </div>
                 </div>
 

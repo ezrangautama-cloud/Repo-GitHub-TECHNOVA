@@ -154,7 +154,7 @@ export default function Detail({ id = null, initialProduct = null }) {
                                 </a>
                             ) : (
                                 <Link
-                                    href="/checkout"
+                                    href={`/checkout?product_id=${displayProduct.id}`}
                                     className="w-full bg-[#00F0FF] hover:bg-cyan-300 text-[#061426] font-bold text-xs py-3 rounded-xl transition shadow-xs flex items-center justify-center gap-2 cursor-pointer active:scale-95"
                                 >
                                     <span>Dapatkan Akses Berkas</span>

@@ -78,6 +78,7 @@ class ProjectController extends Controller
                 'download_url' => $isUnlocked && ! empty($project->file_url)
                     ? url("/api/projects/{$project->id}/download")
                     : null,
+                'created_at' => $project->created_at?->toIso8601String(),
             ];
         });
 

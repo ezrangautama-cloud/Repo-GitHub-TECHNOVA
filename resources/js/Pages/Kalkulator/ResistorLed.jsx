@@ -43,7 +43,7 @@ export default function ResistorLed() {
     return (
         <div className="min-h-screen flex flex-col bg-[#F4F8FC] text-[#0A1D33] font-sans">
             <Head title="Kalkulator Resistor LED — TECHNOVA" />
-            <Navbar active="layanan" />
+            <Navbar active="alat" />
 
             {/* Dark Header */}
             <section className="bg-[#071A2F] text-white">

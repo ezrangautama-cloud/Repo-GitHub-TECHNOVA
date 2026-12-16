@@ -182,36 +182,39 @@ class AdminDashboardTest extends TestCase
         $this->assertDatabaseMissing('produks', ['id' => $productId]);
     }
 
-    public function test_admin_can_crud_portofolios(): void
+    public function test_admin_can_crud_projects_in_produks_table(): void
     {
         Sanctum::actingAs($this->admin);
 
-        $image = UploadedFile::fake()->image('plts-project.jpg', 800, 600);
+        $katProjects = KategoriProduk::firstOrCreate(['nama_kategori' => 'Projects']);
+        $zipFile = UploadedFile::fake()->create('plts-offgrid.zip', 500, 'application/zip');
 
-        $storeRes = $this->postJson('/api/admin/portofolios', [
-            'judul_proyek' => 'PLTS Off-Grid 5 kWp',
-            'kategori' => 'Renewable Energy',
+        $storeRes = $this->postJson('/api/admin/products', [
+            'id_kategori' => $katProjects->id,
+            'nama_produk' => 'PLTS Off-Grid 5 kWp',
+            'level' => 'Menengah',
+            'format' => 'Inverter Hybrid, LiFePO4',
             'deskripsi' => 'Instalasi PLTS sekolah.',
-            'teknologi' => 'Inverter Hybrid, LiFePO4',
-            'image' => $image,
+            'harga' => 149000,
+            'file' => $zipFile,
         ]);
 
         $storeRes->assertStatus(201)
-            ->assertJsonFragment(['judul_proyek' => 'PLTS Off-Grid 5 kWp']);
+            ->assertJsonFragment(['nama_produk' => 'PLTS Off-Grid 5 kWp']);
 
-        $portoId = $storeRes->json('data.id');
-        $fileUrl = $storeRes->json('data.file_url');
-        $this->assertStringStartsWith('/storage/portofolios/', $fileUrl);
+        $projectId = $storeRes->json('data.id');
+        $filePath = $storeRes->json('data.file_url');
+        Storage::disk('local')->assertExists($filePath);
 
-        $this->getJson('/api/admin/portofolios')->assertOk();
-        $this->getJson("/api/admin/portofolios/{$portoId}")->assertOk();
+        $this->getJson('/api/admin/products?kategori=Projects')->assertOk()->assertJsonFragment(['id' => $projectId]);
+        $this->getJson("/api/admin/products/{$projectId}")->assertOk();
 
-        $this->putJson("/api/admin/portofolios/{$portoId}", [
-            'judul_proyek' => 'PLTS Off-Grid 10 kWp',
-        ])->assertOk()->assertJsonFragment(['judul_proyek' => 'PLTS Off-Grid 10 kWp']);
+        $this->putJson("/api/admin/products/{$projectId}", [
+            'nama_produk' => 'PLTS Off-Grid 10 kWp',
+        ])->assertOk()->assertJsonFragment(['nama_produk' => 'PLTS Off-Grid 10 kWp']);
 
-        $this->deleteJson("/api/admin/portofolios/{$portoId}")->assertOk();
-        $this->assertDatabaseMissing('portofolios', ['id' => $portoId]);
+        $this->deleteJson("/api/admin/products/{$projectId}")->assertOk();
+        $this->assertDatabaseMissing('produks', ['id' => $projectId]);
     }
 
     public function test_admin_can_track_and_manage_leads(): void

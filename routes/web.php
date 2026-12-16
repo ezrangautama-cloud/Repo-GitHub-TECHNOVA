@@ -1,12 +1,13 @@
 <?php
 
+use App\Http\Controllers\AdminProductPageController;
 use App\Http\Controllers\GoogleController;
 use App\Http\Requests\RegisterRequest;
 use App\Models\PesanLead;
-use App\Models\Portofolio;
 use App\Models\Produk;
 use App\Models\Transaksi;
 use App\Models\User;
+use App\Services\MidtransService;
 use Illuminate\Auth\Events\Registered;
 use Illuminate\Foundation\Auth\EmailVerificationRequest;
 use Illuminate\Http\Request;
@@ -376,8 +377,19 @@ Route::middleware(['auth', 'verified'])->group(function () {
         return redirect()->route('checkout.qris', $productId ? ['product_id' => $productId] : []);
     })->name('checkout.ringkasan');
 
-    Route::get('/checkout/qris', function () {
-        $productId = request()->query('product_id');
+    Route::get('/checkout/qris', function (Request $request) {
+        $user = $request->user();
+        $productId = $request->query('product_id');
+        $orderIdQuery = $request->query('order_id');
+        $txStatusQuery = (string) $request->query('transaction_status', '');
+
+        if (is_string($orderIdQuery) && $orderIdQuery !== '' && in_array($txStatusQuery, ['settlement', 'capture'], true)) {
+            return redirect()->route('checkout.sukses', array_filter([
+                'order_id' => $orderIdQuery,
+                'product_id' => $productId,
+            ]));
+        }
+
         $product = is_numeric($productId)
             ? Produk::with('kategori')
                 ->where('id', (int) $productId)
@@ -385,7 +397,19 @@ Route::middleware(['auth', 'verified'])->group(function () {
                 ->first()
             : null;
 
-        $product?->makeHidden('file_url');
+        if ($product !== null && ! $user->isAdmin()) {
+            $alreadyUnlocked = $user->aksesProduks()
+                ->where('id_produk', $product->id)
+                ->where('status_akses', 'Unlocked')
+                ->exists();
+
+            if ($alreadyUnlocked) {
+                return redirect()->route('kursus-saya')
+                    ->with('success', 'Anda sudah memiliki akses penuh ke '.$product->nama_produk.'.');
+            }
+        }
+
+        $product?->makeHidden(['file_url', 'pdf_url']);
 
         return Inertia::render('Checkout/Qris', [
             'product' => $product,
@@ -403,7 +427,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
         $orderId = $request->query('order_id');
 
         $product = is_numeric($productId)
-            ? Produk::with('kategori')->find((int) $productId)?->makeHidden('file_url')
+            ? Produk::with('kategori')->find((int) $productId)?->makeHidden(['file_url', 'pdf_url'])
             : null;
 
         $transaction = null;
@@ -419,8 +443,16 @@ Route::middleware(['auth', 'verified'])->group(function () {
 
             $trx = $trxQuery->first();
             if ($trx !== null) {
+                if (! $trx->isSuccess() && ! empty(config('midtrans.server_key'))) {
+                    try {
+                        $trx = app(MidtransService::class)->syncTransactionStatus($trx);
+                    } catch (Throwable) {
+                        // Tetap tampilkan data transaksi terbaru dari DB bila Midtrans API tidak dapat dijangkau
+                    }
+                }
+
                 $trx->detailTransaksis->each(function ($detail) {
-                    $detail->produk?->makeHidden('file_url');
+                    $detail->produk?->makeHidden(['file_url', 'pdf_url']);
                 });
                 $transaction = $trx;
             }
@@ -444,7 +476,7 @@ Route::get('/kursus', function () {
         ->whereHas('kategori', fn ($q) => $q->where('nama_kategori', 'Courses'))
         ->latest()
         ->get()
-        ->each(fn (Produk $c) => $c->makeHidden('file_url'));
+        ->each(fn (Produk $c) => $c->makeHidden(['file_url', 'pdf_url']));
 
     return Inertia::render('Kursus', [
         'initialCourses' => $courses,
@@ -452,19 +484,42 @@ Route::get('/kursus', function () {
 })->name('kursus');
 
 Route::get('/proyek', function () {
-    $portofolios = Portofolio::latest()->get();
+    $projects = Produk::with('kategori')
+        ->whereHas('kategori', fn ($q) => $q->where('nama_kategori', 'Projects'))
+        ->latest()
+        ->get()
+        ->each(fn (Produk $p) => $p->makeHidden(['file_url', 'pdf_url']));
 
     return Inertia::render('Proyek', [
-        'initialProjects' => $portofolios,
+        'initialProjects' => $projects,
     ]);
 })->name('proyek');
+
+Route::get('/proyek/{id}', function ($id) {
+    $project = is_numeric($id)
+        ? Produk::with('kategori')
+            ->where('id', (int) $id)
+            ->whereHas('kategori', fn ($q) => $q->where('nama_kategori', 'Projects'))
+            ->first()
+            ?->makeHidden(['file_url', 'pdf_url'])
+        : null;
+
+    if ($project === null) {
+        abort(404, 'Proyek tidak ditemukan.');
+    }
+
+    return Inertia::render('Proyek/Detail', [
+        'id' => $project->id,
+        'initialProject' => $project,
+    ]);
+})->whereNumber('id')->name('proyek.show');
 
 Route::get('/produk-digital', function () {
     $products = Produk::with('kategori')
         ->whereHas('kategori', fn ($q) => $q->where('nama_kategori', 'Digital Products'))
         ->latest()
         ->get()
-        ->each(fn (Produk $p) => $p->makeHidden('file_url'));
+        ->each(fn (Produk $p) => $p->makeHidden(['file_url', 'pdf_url']));
 
     return Inertia::render('ProdukDigital', [
         'initialProducts' => $products,
@@ -486,7 +541,7 @@ Route::get('/layanan', function () {
         })
         ->latest()
         ->get()
-        ->each(fn (Produk $s) => $s->makeHidden('file_url'));
+        ->each(fn (Produk $s) => $s->makeHidden(['file_url', 'pdf_url']));
 
     return Inertia::render('Layanan', [
         'initialServices' => $services,
@@ -514,26 +569,50 @@ Route::get('/alat/resistor-led', function () {
 })->name('alat.resistor-led');
 
 // Course and Product Detail Routes
-Route::get('/kursus/pengantar-iot', function () {
-    return Inertia::render('Admin/ProdukDetail');
-})->name('kursus.detail');
+Route::get('/kursus/pengantar-iot', function (Request $request) {
+    $course = Produk::with(['kategori', 'materis'])
+        ->where('nama_produk', 'Pengantar IoT')
+        ->first()
+        ?->makeHidden(['file_url', 'pdf_url']);
 
-Route::get('/kursus/{id}', function ($id) {
-    if ($id === 'pengantar-iot') {
-        return Inertia::render('Admin/ProdukDetail');
-    }
-    $course = is_numeric($id)
-        ? Produk::with('kategori')->find((int) $id)?->makeHidden('file_url')
-        : null;
+    $user = $request->user();
+    $isUnlocked = $course !== null && $user !== null && (
+        $user->isAdmin() || $user->aksesProduks()
+            ->where('id_produk', $course->id)
+            ->where('status_akses', 'Unlocked')
+            ->exists()
+    );
 
     return Inertia::render('Admin/ProdukDetail', [
         'course' => $course,
+        'initialIsUnlocked' => $isUnlocked,
+    ]);
+})->name('kursus.detail');
+
+Route::get('/kursus/{id}', function (Request $request, $id) {
+    $course = $id === 'pengantar-iot'
+        ? Produk::with(['kategori', 'materis'])->where('nama_produk', 'Pengantar IoT')->first()
+        : (is_numeric($id) ? Produk::with(['kategori', 'materis'])->find((int) $id) : null);
+
+    $course?->makeHidden(['file_url', 'pdf_url']);
+
+    $user = $request->user();
+    $isUnlocked = $course !== null && $user !== null && (
+        $user->isAdmin() || $user->aksesProduks()
+            ->where('id_produk', $course->id)
+            ->where('status_akses', 'Unlocked')
+            ->exists()
+    );
+
+    return Inertia::render('Admin/ProdukDetail', [
+        'course' => $course,
+        'initialIsUnlocked' => $isUnlocked,
     ]);
 })->name('kursus.show');
 
 Route::get('/produk-digital/{id}', function ($id) {
     $product = is_numeric($id)
-        ? Produk::with('kategori')->find((int) $id)?->makeHidden('file_url')
+        ? Produk::with('kategori')->find((int) $id)?->makeHidden(['file_url', 'pdf_url'])
         : null;
 
     return Inertia::render('ProdukDigital/Detail', [
@@ -560,11 +639,11 @@ Route::middleware(['auth', 'admin'])->prefix('admin')->name('admin.')->group(fun
         return Inertia::render('Admin/Kursus');
     })->name('kursus');
 
-    Route::get('/kursus/tambah', [\App\Http\Controllers\AdminProductPageController::class, 'create'])
+    Route::get('/kursus/tambah', [AdminProductPageController::class, 'create'])
         ->defaults('type', 'kursus')
         ->name('kursus.create');
 
-    Route::get('/kursus/{id}/edit', [\App\Http\Controllers\AdminProductPageController::class, 'edit'])
+    Route::get('/kursus/{id}/edit', [AdminProductPageController::class, 'edit'])
         ->defaults('type', 'kursus')
         ->whereNumber('id')
         ->name('kursus.edit');
@@ -593,11 +672,11 @@ Route::middleware(['auth', 'admin'])->prefix('admin')->name('admin.')->group(fun
         return Inertia::render('Admin/ProdukDigital');
     })->name('produk-digital');
 
-    Route::get('/produk-digital/tambah', [\App\Http\Controllers\AdminProductPageController::class, 'create'])
+    Route::get('/produk-digital/tambah', [AdminProductPageController::class, 'create'])
         ->defaults('type', 'produk-digital')
         ->name('produk-digital.create');
 
-    Route::get('/produk-digital/{id}/edit', [\App\Http\Controllers\AdminProductPageController::class, 'edit'])
+    Route::get('/produk-digital/{id}/edit', [AdminProductPageController::class, 'edit'])
         ->defaults('type', 'produk-digital')
         ->whereNumber('id')
         ->name('produk-digital.edit');
@@ -606,21 +685,26 @@ Route::middleware(['auth', 'admin'])->prefix('admin')->name('admin.')->group(fun
         return Inertia::render('Admin/Proyek');
     })->name('proyek');
 
-    Route::get('/proyek/tambah', [\App\Http\Controllers\AdminProductPageController::class, 'create'])
+    Route::get('/proyek/tambah', [AdminProductPageController::class, 'create'])
         ->defaults('type', 'proyek')
         ->name('proyek.create');
 
-    Route::get('/proyek/{id}/edit', [\App\Http\Controllers\AdminProductPageController::class, 'edit'])
+    Route::get('/proyek/{id}/edit', [AdminProductPageController::class, 'edit'])
         ->defaults('type', 'proyek')
         ->whereNumber('id')
         ->name('proyek.edit');
 
-    Route::post('/produk/simpan', [\App\Http\Controllers\AdminProductPageController::class, 'store'])
+    Route::post('/produk/simpan', [AdminProductPageController::class, 'store'])
         ->name('produk.store');
 
-    Route::post('/produk/{id}/update', [\App\Http\Controllers\AdminProductPageController::class, 'update'])
+    Route::post('/produk/{id}/update', [AdminProductPageController::class, 'update'])
         ->whereNumber('id')
         ->name('produk.update');
+
+    Route::get('/produk/{type}/{id}/pdf', [AdminProductPageController::class, 'downloadPdf'])
+        ->whereIn('type', ['kursus', 'produk-digital', 'proyek'])
+        ->whereNumber('id')
+        ->name('produk.pdf');
 
     Route::get('/pesanan', function () {
         return Inertia::render('Admin/Pesanan');

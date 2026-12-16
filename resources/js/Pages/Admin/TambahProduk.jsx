@@ -34,12 +34,12 @@ const TYPE_META = {
         label: 'Proyek',
         addTitle: 'Tambah Proyek Baru',
         editTitle: 'Edit Proyek',
-        addSubtitle: 'Tambahkan proyek rekayasa atau portofolio baru ke katalog TECHNOVA.',
-        editSubtitle: 'Perbarui rincian proyek pada katalog TECHNOVA.',
+        addSubtitle: 'Tambahkan proyek baru (gratis atau berbayar) ke katalog TECHNOVA.',
+        editSubtitle: 'Perbarui detail, harga, file proyek, dan lampiran PDF.',
         backHref: '/admin/proyek',
         backLabel: 'Kembali ke Pengelolaan Proyek',
         namePlaceholder: 'contoh: Otomasi Saluran Irigasi IoT',
-        defaultFormat: 'IoT • Sensor • Dasbor',
+        defaultFormat: 'Dokumentasi + Kode (ZIP)',
         formatPlaceholder: 'contoh: IoT • Sensor • Dasbor',
         pricePlaceholder: '149000',
     },
@@ -140,7 +140,7 @@ export default function TambahProduk({ type = 'produk-digital', product = null }
                                     options={[
                                         { value: 'Pemula', label: 'Pemula' },
                                         { value: 'Menengah', label: 'Menengah' },
-                                        { value: 'Lanjut', label: 'Lanjut' },
+                                        { value: 'Lanjutan', label: 'Lanjutan' },
                                     ]}
                                     className="w-full"
                                 />
@@ -162,21 +162,19 @@ export default function TambahProduk({ type = 'produk-digital', product = null }
                                 {errors.harga && <p className="text-xs text-rose-600 mt-1">{errors.harga}</p>}
                             </div>
 
-                            {type !== 'proyek' && (
-                                <div>
-                                    <label className="block text-xs font-bold text-slate-700 mb-1.5">
-                                        Format
-                                    </label>
-                                    <input
-                                        type="text"
-                                        value={data.format}
-                                        onChange={(e) => setData('format', e.target.value)}
-                                        placeholder={meta.formatPlaceholder}
-                                        className="w-full px-3.5 py-2.5 text-sm border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-cyan-400"
-                                    />
-                                    {errors.format && <p className="text-xs text-rose-600 mt-1">{errors.format}</p>}
-                                </div>
-                            )}
+                            <div>
+                                <label className="block text-xs font-bold text-slate-700 mb-1.5">
+                                    Format
+                                </label>
+                                <input
+                                    type="text"
+                                    value={data.format}
+                                    onChange={(e) => setData('format', e.target.value)}
+                                    placeholder={meta.formatPlaceholder}
+                                    className="w-full px-3.5 py-2.5 text-sm border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-cyan-400"
+                                />
+                                {errors.format && <p className="text-xs text-rose-600 mt-1">{errors.format}</p>}
+                            </div>
                         </div>
 
                         <div>

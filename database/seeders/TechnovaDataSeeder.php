@@ -4,7 +4,6 @@ namespace Database\Seeders;
 
 use App\Models\AksesProduk;
 use App\Models\KategoriProduk;
-use App\Models\Portofolio;
 use App\Models\Produk;
 use App\Models\ProdukMateri;
 use App\Models\User;
@@ -244,6 +243,9 @@ class TechnovaDataSeeder extends Seeder
             'digital-products/gerber-smart-energy-meter.zip' => "TECHNOVA DIGITAL PRODUCT\nJudul: Schematic & Gerber Smart Energy Meter\nFormat: Gerber PCB + BOM CSV\nVersi: Rev B\nHak Cipta: TECHNOVA Team",
             'digital-products/panduan-sensor-dasar.zip' => "TECHNOVA FREE PROJECT\nJudul: Panduan Sensor Dasar\nFormat: PDF + Kode Contoh",
             'digital-products/pemantauan-lingkungan-esp32.zip' => "TECHNOVA PAID PROJECT\nJudul: Pemantauan Lingkungan ESP32\nFormat: Dokumentasi + Kode ESP32",
+            'digital-products/monitoring-energi-plts-kampus.zip' => "TECHNOVA PAID PROJECT\nJudul: Sistem Monitoring Energi PLTS Kampus\nFormat: ESP32 + PZEM-004T + MQTT + Grafana",
+            'digital-products/digitalisasi-modul-lab-instrumentasi.zip' => "TECHNOVA PAID PROJECT\nJudul: Digitalisasi Modul Praktikum Lab Instrumentasi\nFormat: DAQ + LabVIEW + Python + Modbus RS485",
+            'digital-products/smart-greenhouse-automation.zip' => "TECHNOVA FREE PROJECT\nJudul: Smart Greenhouse Monitoring & Automation\nFormat: NodeMCU + DHT22 + Cloud Dashboard",
         ];
 
         foreach ($digitalFiles as $filePath => $content) {
@@ -305,7 +307,7 @@ class TechnovaDataSeeder extends Seeder
             );
         }
 
-        // 4b. Purchasable/Free Projects (dibawah Projects category)
+        // 4b. Purchasable/Free Projects (dibawah Projects category pada tabel produks)
         $projects = [
             [
                 'id_kategori' => $katProjects->id,
@@ -318,12 +320,39 @@ class TechnovaDataSeeder extends Seeder
             ],
             [
                 'id_kategori' => $katProjects->id,
+                'nama_produk' => 'Smart Greenhouse Monitoring & Automation',
+                'level' => 'Pemula',
+                'format' => 'NodeMCU • DHT22 • Cloud Dashboard',
+                'deskripsi' => 'Sistem pemantauan mikroklimat greenhouse otomatis untuk pengendalian kelembaban tanah, suhu, dan intensitas cahaya.',
+                'harga' => 0,
+                'file_url' => 'digital-products/smart-greenhouse-automation.zip',
+            ],
+            [
+                'id_kategori' => $katProjects->id,
                 'nama_produk' => 'Pemantauan Lingkungan ESP32',
                 'level' => 'Menengah',
                 'format' => 'IoT • Sensor • Wi-Fi • Dasbor',
                 'deskripsi' => 'Pelajari alur pemantauan lingkungan berbasis ESP32, dari kebutuhan pengukuran dan integrasi sensor hingga penyajian data pada dasbor.',
                 'harga' => 99000,
                 'file_url' => 'digital-products/pemantauan-lingkungan-esp32.zip',
+            ],
+            [
+                'id_kategori' => $katProjects->id,
+                'nama_produk' => 'Sistem Monitoring Energi PLTS Kampus',
+                'level' => 'Menengah',
+                'format' => 'ESP32 • PZEM-004T • MQTT • Grafana',
+                'deskripsi' => 'Pengembangan sistem pemantauan daya listrik dan efisiensi panel surya berbasis IoT dengan logging data real-time.',
+                'harga' => 149000,
+                'file_url' => 'digital-products/monitoring-energi-plts-kampus.zip',
+            ],
+            [
+                'id_kategori' => $katProjects->id,
+                'nama_produk' => 'Digitalisasi Modul Praktikum Lab Instrumentasi',
+                'level' => 'Lanjutan',
+                'format' => 'DAQ • LabVIEW • Python • Modbus RS485',
+                'deskripsi' => 'Perancangan jobsheet interaktif dan modul data acquisition untuk laboratorium teknik elektro dan fisika instrumen.',
+                'harga' => 199000,
+                'file_url' => 'digital-products/digitalisasi-modul-lab-instrumentasi.zip',
             ],
         ];
 
@@ -362,44 +391,6 @@ class TechnovaDataSeeder extends Seeder
                     ]
                 );
             }
-        }
-
-        // 6. Portfolios
-        $portofolios = [
-            [
-                'judul_proyek' => 'Sistem Monitoring Energi PLTS Kampus',
-                'kategori' => 'Renewable Energy',
-                'level' => 'Menengah',
-                'harga' => 149000,
-                'deskripsi' => 'Pengembangan sistem pemantauan daya listrik dan efisiensi panel surya berbasis IoT dengan logging data real-time.',
-                'teknologi' => 'ESP32, PZEM-004T, MQTT, InfluxDB, Grafana',
-                'file_url' => '/images/portofolio/plts.jpg',
-            ],
-            [
-                'judul_proyek' => 'Digitalisasi Modul Praktikum Lab Instrumentasi',
-                'kategori' => 'Laboratory Solutions',
-                'level' => 'Lanjutan',
-                'harga' => 199000,
-                'deskripsi' => 'Perancangan jobsheet interaktif dan modul data acquisition untuk laboratorium teknik elektro dan fisika instrumen.',
-                'teknologi' => 'DAQ, LabVIEW, Python, Modbus RS485',
-                'file_url' => '/images/portofolio/lab.jpg',
-            ],
-            [
-                'judul_proyek' => 'Smart Greenhouse Monitoring & Automation',
-                'kategori' => 'IoT & Electronics',
-                'level' => 'Pemula',
-                'harga' => 0,
-                'deskripsi' => 'Sistem pemantauan mikroklimat greenhouse otomatis untuk pengendalian kelembaban tanah, suhu, dan intensitas cahaya.',
-                'teknologi' => 'NodeMCU, DHT22, Capacitive Sensor, Cloud Dashboard',
-                'file_url' => '/images/portofolio/greenhouse.jpg',
-            ],
-        ];
-
-        foreach ($portofolios as $porto) {
-            Portofolio::updateOrCreate(
-                ['judul_proyek' => $porto['judul_proyek']],
-                $porto
-            );
         }
     }
 }

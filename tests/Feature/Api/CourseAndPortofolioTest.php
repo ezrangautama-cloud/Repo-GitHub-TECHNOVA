@@ -4,7 +4,6 @@ namespace Tests\Feature\Api;
 
 use App\Models\AksesProduk;
 use App\Models\KategoriProduk;
-use App\Models\Portofolio;
 use App\Models\Produk;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -21,6 +20,8 @@ class CourseAndPortofolioTest extends TestCase
 
     protected KategoriProduk $katService;
 
+    protected KategoriProduk $katProjects;
+
     protected Produk $courseBeginner;
 
     protected Produk $courseIntermediate;
@@ -29,9 +30,9 @@ class CourseAndPortofolioTest extends TestCase
 
     protected Produk $digitalModule;
 
-    protected Portofolio $portoPlts;
+    protected Produk $projectPlts;
 
-    protected Portofolio $portoIot;
+    protected Produk $projectIot;
 
     protected function setUp(): void
     {
@@ -40,6 +41,7 @@ class CourseAndPortofolioTest extends TestCase
         $this->katCourse = KategoriProduk::create(['nama_kategori' => 'Courses']);
         $this->katDigital = KategoriProduk::create(['nama_kategori' => 'Digital Products']);
         $this->katService = KategoriProduk::create(['nama_kategori' => 'IoT & Electronics']);
+        $this->katProjects = KategoriProduk::create(['nama_kategori' => 'Projects']);
 
         $this->courseBeginner = Produk::create([
             'id_kategori' => $this->katCourse->id,
@@ -79,20 +81,24 @@ class CourseAndPortofolioTest extends TestCase
             'file_url' => 'digital-products/jobsheet.pdf',
         ]);
 
-        $this->portoPlts = Portofolio::create([
-            'judul_proyek' => 'Sistem Monitoring PLTS',
-            'kategori' => 'Renewable Energy',
+        $this->projectPlts = Produk::create([
+            'id_kategori' => $this->katProjects->id,
+            'nama_produk' => 'Sistem Monitoring PLTS',
+            'level' => 'Menengah',
+            'format' => 'ESP32, MQTT, Grafana',
             'deskripsi' => 'Pemantauan daya panel surya.',
-            'teknologi' => 'ESP32, MQTT, Grafana',
-            'file_url' => '/images/plts.jpg',
+            'harga' => 149000,
+            'thumbnail_url' => '/images/plts.jpg',
         ]);
 
-        $this->portoIot = Portofolio::create([
-            'judul_proyek' => 'Smart Greenhouse IoT',
-            'kategori' => 'IoT & Electronics',
+        $this->projectIot = Produk::create([
+            'id_kategori' => $this->katProjects->id,
+            'nama_produk' => 'Smart Greenhouse IoT',
+            'level' => 'Pemula',
+            'format' => 'NodeMCU, DHT22',
             'deskripsi' => 'Otomatisasi penyiraman greenhouse.',
-            'teknologi' => 'NodeMCU, DHT22',
-            'file_url' => '/images/greenhouse.jpg',
+            'harga' => 0,
+            'thumbnail_url' => '/images/greenhouse.jpg',
         ]);
     }
 
@@ -156,31 +162,31 @@ class CourseAndPortofolioTest extends TestCase
         $wrongTypeRes->assertStatus(404);
     }
 
-    public function test_can_list_filter_and_view_portofolios(): void
+    public function test_can_list_filter_and_view_projects(): void
     {
-        $listRes = $this->getJson('/api/portofolios');
+        $listRes = $this->getJson('/api/projects');
         $listRes->assertOk()
             ->assertJsonCount(2, 'data');
 
-        $filteredRes = $this->getJson('/api/portofolios?kategori=Renewable');
+        $filteredRes = $this->getJson('/api/projects?level=Menengah');
         $filteredRes->assertOk()
             ->assertJsonCount(1, 'data')
-            ->assertJsonFragment(['judul_proyek' => 'Sistem Monitoring PLTS']);
+            ->assertJsonFragment(['nama_produk' => 'Sistem Monitoring PLTS']);
 
-        $techRes = $this->getJson('/api/portofolios?teknologi=DHT22');
-        $techRes->assertOk()
+        $searchRes = $this->getJson('/api/projects?q=Greenhouse');
+        $searchRes->assertOk()
             ->assertJsonCount(1, 'data')
-            ->assertJsonFragment(['judul_proyek' => 'Smart Greenhouse IoT']);
+            ->assertJsonFragment(['nama_produk' => 'Smart Greenhouse IoT']);
 
-        $showRes = $this->getJson("/api/portofolios/{$this->portoPlts->id}");
+        $showRes = $this->getJson("/api/projects/{$this->projectPlts->id}");
         $showRes->assertOk()
-            ->assertJsonFragment(['judul_proyek' => 'Sistem Monitoring PLTS']);
+            ->assertJsonFragment(['nama_produk' => 'Sistem Monitoring PLTS']);
 
-        $notFoundRes = $this->getJson('/api/portofolios/99999');
+        $notFoundRes = $this->getJson('/api/projects/99999');
         $notFoundRes->assertStatus(404);
     }
 
-    public function test_services_endpoint_excludes_courses_and_digital_products(): void
+    public function test_services_endpoint_excludes_courses_digital_products_and_projects(): void
     {
         $response = $this->getJson('/api/services');
 
@@ -188,13 +194,14 @@ class CourseAndPortofolioTest extends TestCase
             ->assertJsonCount(1, 'data')
             ->assertJsonFragment(['nama_produk' => 'IoT & Electronics Prototyping'])
             ->assertJsonMissing(['nama_produk' => 'Electronics Fundamentals'])
-            ->assertJsonMissing(['nama_produk' => 'Jobsheet Sensor']);
+            ->assertJsonMissing(['nama_produk' => 'Jobsheet Sensor'])
+            ->assertJsonMissing(['nama_produk' => 'Sistem Monitoring PLTS']);
 
         $this->getJson("/api/services/{$this->serviceIot->id}")->assertOk();
         $this->getJson("/api/services/{$this->courseBeginner->id}")->assertStatus(404);
     }
 
-    public function test_homepage_returns_featured_portofolios_services_and_courses(): void
+    public function test_homepage_returns_featured_projects_services_and_courses(): void
     {
         $response = $this->getJson('/api/home');
 
@@ -202,12 +209,12 @@ class CourseAndPortofolioTest extends TestCase
             ->assertJsonStructure([
                 'message',
                 'data' => [
-                    'featured_portofolios',
+                    'featured_projects',
                     'featured_services',
                     'featured_courses',
                 ],
             ])
-            ->assertJsonCount(2, 'data.featured_portofolios')
+            ->assertJsonCount(2, 'data.featured_projects')
             ->assertJsonCount(1, 'data.featured_services')
             ->assertJsonCount(2, 'data.featured_courses');
     }

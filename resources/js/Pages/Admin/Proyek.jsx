@@ -26,85 +26,30 @@ export default function Proyek({ title = 'Pengelolaan proyek', activeMenu = 'pro
         }
     }, [flash?.success]);
 
-    const initialProjects = [
-        {
-            id: 1,
-            nama: 'Modernisasi laboratorium',
-            tingkat: 'Belum ditetapkan',
-            harga: 'Belum ditetapkan',
-        },
-        {
-            id: 2,
-            nama: 'Audit kapasitas PLTS',
-            tingkat: 'Belum ditetapkan',
-            harga: 'Belum ditetapkan',
-        },
-        {
-            id: 3,
-            nama: 'Pemantau lingkungan ESP32',
-            tingkat: 'Belum ditetapkan',
-            harga: 'Belum ditetapkan',
-        },
-        {
-            id: 4,
-            nama: 'Kit pembelajaran DAQ',
-            tingkat: 'Belum ditetapkan',
-            harga: 'Belum ditetapkan',
-        },
-        {
-            id: 5,
-            nama: 'Dasbor pemantauan PLTS',
-            tingkat: 'Belum ditetapkan',
-            harga: 'Belum ditetapkan',
-        },
-        {
-            id: 6,
-            nama: 'Perangkat kalibrasi sensor',
-            tingkat: 'Belum ditetapkan',
-            harga: 'Belum ditetapkan',
-        },
-    ];
-
-    const [projects, setProjects] = useState(initialProjects);
+    const [projects, setProjects] = useState([]);
 
     React.useEffect(() => {
-        if (activeMenu === 'produk-digital') {
-            fetch('/api/digital-products')
-                .then((res) => (res.ok ? res.json() : null))
-                .then((json) => {
-                    if (Array.isArray(json?.data) && json.data.length > 0) {
-                        setProjects(
-                            json.data.map((p) => ({
+        const endpoint = activeMenu === 'produk-digital' ? '/api/digital-products' : '/api/projects';
+        fetch(endpoint)
+            .then((res) => (res.ok ? res.json() : null))
+            .then((json) => {
+                if (Array.isArray(json?.data)) {
+                    setProjects(
+                        json.data.map((p) => {
+                            const hargaNum = Number(p.harga || 0);
+                            return {
                                 id: p.id,
                                 nama: p.nama_produk,
-                                tingkat: formatLevelLabel(p.level, 'Belum ditetapkan'),
-                                harga: `Rp ${Number(p.harga || 0).toLocaleString('id-ID')}`,
+                                tingkat: formatLevelLabel(p.level, 'Pemula'),
+                                harga: hargaNum > 0 ? `Rp ${hargaNum.toLocaleString('id-ID')}` : 'Gratis',
                                 deskripsi: p.deskripsi || '',
                                 gambar: p.thumbnail_url || '',
-                            }))
-                        );
-                    }
-                })
-                .catch(() => {});
-        } else if (activeMenu === 'proyek') {
-            fetch('/api/portfolios')
-                .then((res) => (res.ok ? res.json() : null))
-                .then((json) => {
-                    if (Array.isArray(json?.data) && json.data.length > 0) {
-                        setProjects(
-                            json.data.map((p) => ({
-                                id: p.id,
-                                nama: p.judul_proyek,
-                                tingkat: p.kategori || 'Belum ditetapkan',
-                                harga: 'Belum ditetapkan',
-                                deskripsi: p.deskripsi || '',
-                                gambar: p.file_url || '',
-                            }))
-                        );
-                    }
-                })
-                .catch(() => {});
-        }
+                            };
+                        })
+                    );
+                }
+            })
+            .catch(() => {});
     }, [activeMenu]);
 
     const filteredProjects = projects.filter((item) => {
@@ -131,10 +76,28 @@ export default function Proyek({ title = 'Pengelolaan proyek', activeMenu = 'pro
         setTimeout(() => setToastMessage(''), 3500);
     };
 
-    const handleDelete = (id, name) => {
-        if (confirm(`Apakah Anda yakin ingin menghapus proyek "${name}"?`)) {
-            setProjects(projects.filter((p) => p.id !== id));
-            showToast(`Proyek "${name}" berhasil dihapus.`);
+    const handleDelete = async (id, name) => {
+        if (!confirm(`Apakah Anda yakin ingin menghapus ${itemLabel.toLowerCase()} "${name}"?`)) {
+            return;
+        }
+        try {
+            const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
+            const res = await fetch(`/api/admin/products/${id}`, {
+                method: 'DELETE',
+                headers: {
+                    Accept: 'application/json',
+                    'X-CSRF-TOKEN': csrfToken,
+                },
+            });
+            if (res.ok) {
+                setProjects((prev) => prev.filter((p) => p.id !== id));
+                showToast(`${itemLabel} "${name}" berhasil dihapus.`);
+            } else {
+                const err = await res.json().catch(() => ({}));
+                showToast(err.message || `Gagal menghapus ${itemLabel.toLowerCase()}.`);
+            }
+        } catch {
+            showToast('Terjadi kesalahan jaringan saat menghapus data.');
         }
     };
 
@@ -240,10 +203,9 @@ export default function Proyek({ title = 'Pengelolaan proyek', activeMenu = 'pro
                         onChange={setLevelFilter}
                         options={[
                             { value: 'Semua tingkat', label: 'Semua tingkat' },
-                            { value: 'Belum ditetapkan', label: 'Belum ditetapkan' },
                             { value: 'Pemula', label: 'Pemula' },
                             { value: 'Menengah', label: 'Menengah' },
-                            { value: 'Lanjut', label: 'Lanjut' },
+                            { value: 'Lanjutan', label: 'Lanjutan' },
                         ]}
                     />
 

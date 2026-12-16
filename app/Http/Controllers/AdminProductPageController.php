@@ -3,15 +3,17 @@
 namespace App\Http\Controllers;
 
 use App\Models\KategoriProduk;
-use App\Models\Portofolio;
 use App\Models\Produk;
+use App\Support\LevelNormalizer;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Inertia\Response;
+use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
 class AdminProductPageController extends Controller
 {
@@ -26,26 +28,6 @@ class AdminProductPageController extends Controller
     public function edit(int|string $id, string $type = 'produk-digital'): Response
     {
         $normalizedType = $this->normalizeType($type);
-
-        if ($normalizedType === 'proyek') {
-            $portofolio = Portofolio::findOrFail((int) $id);
-
-            return Inertia::render('Admin/TambahProduk', [
-                'type' => $normalizedType,
-                'product' => [
-                    'id' => $portofolio->id,
-                    'nama' => $portofolio->judul_proyek,
-                    'tingkat' => $this->normalizeLevel($portofolio->level),
-                    'format' => $portofolio->teknologi ?? '',
-                    'harga' => (string) ((int) ($portofolio->harga ?? 0)),
-                    'deskripsi' => $portofolio->deskripsi ?? '',
-                    'thumbnail_url' => $portofolio->file_url,
-                    'file_url' => $portofolio->project_file_url,
-                    'pdf_url' => $portofolio->pdf_url,
-                ],
-            ]);
-        }
-
         $produk = Produk::findOrFail((int) $id);
 
         return Inertia::render('Admin/TambahProduk', [
@@ -59,7 +41,7 @@ class AdminProductPageController extends Controller
                 'deskripsi' => $produk->deskripsi ?? '',
                 'thumbnail_url' => $produk->thumbnail_url,
                 'file_url' => $produk->file_url,
-                'pdf_url' => $produk->pdf_url,
+                'pdf_url' => $produk->pdf_url ? route('admin.produk.pdf', ['type' => $normalizedType, 'id' => $produk->id]) : null,
             ],
         ]);
     }
@@ -73,32 +55,17 @@ class AdminProductPageController extends Controller
         $fileUrl = $type === 'kursus'
             ? ($validated['youtube_url'] ?? null)
             : $this->storePrivateProductFile($request->file('produk_file'), $validated['nama']);
-        $pdfUrl = $this->movePublicUpload($request->file('pdf_file'), 'uploads/pdfs', $validated['nama']);
+        $pdfUrl = $this->storePrivatePdfFile($request->file('pdf_file'), $validated['nama']);
+        $level = $validated['tingkat'] ?: 'Pemula';
 
-        if ($type === 'proyek') {
-            Portofolio::create([
-                'judul_proyek' => $validated['nama'],
-                'kategori' => 'Projects',
-                'level' => ($validated['tingkat'] ?? null) ?: 'Pemula',
-                'harga' => $numericPrice,
-                'deskripsi' => $validated['deskripsi'] ?? '',
-                'file_url' => $thumbnailUrl,
-                'pdf_url' => $pdfUrl,
-                'project_file_url' => $fileUrl,
-            ]);
-
-            return redirect()->route('admin.proyek')
-                ->with('success', "Proyek \"{$validated['nama']}\" berhasil ditambahkan!");
-        }
-
-        $categoryName = $type === 'kursus' ? 'Courses' : 'Digital Products';
+        $categoryName = $this->resolveCategoryName($type);
         $category = KategoriProduk::firstOrCreate(['nama_kategori' => $categoryName]);
 
         Produk::create([
             'id_kategori' => $category->id,
             'nama_produk' => $validated['nama'],
-            'level' => ($validated['tingkat'] ?? null) ?: 'Pemula',
-            'format' => ($validated['format'] ?? null) ?: ($type === 'kursus' ? 'Video + Project' : 'PDF + Code (ZIP)'),
+            'level' => $level,
+            'format' => ($validated['format'] ?? null) ?: $this->defaultFormatForType($type),
             'deskripsi' => $validated['deskripsi'] ?? '',
             'harga' => $numericPrice,
             'file_url' => $fileUrl,
@@ -106,11 +73,8 @@ class AdminProductPageController extends Controller
             'pdf_url' => $pdfUrl,
         ]);
 
-        $redirectRoute = $type === 'kursus' ? 'admin.kursus' : 'admin.produk-digital';
-        $label = $type === 'kursus' ? 'Kursus' : 'Produk Digital';
-
-        return redirect()->route($redirectRoute)
-            ->with('success', "{$label} \"{$validated['nama']}\" berhasil ditambahkan!");
+        return redirect()->route($this->redirectRouteForType($type))
+            ->with('success', "{$this->labelForType($type)} \"{$validated['nama']}\" berhasil ditambahkan!");
     }
 
     public function update(Request $request, int|string $id): RedirectResponse
@@ -118,28 +82,6 @@ class AdminProductPageController extends Controller
         $validated = $this->validatePayload($request);
         $type = $validated['type'];
         $numericPrice = $this->parsePrice($validated['harga'] ?? null);
-
-        if ($type === 'proyek') {
-            $portofolio = Portofolio::findOrFail((int) $id);
-            $thumbnailUrl = $this->movePublicUpload($request->file('gambar_file'), 'uploads/products', $validated['nama'])
-                ?? $portofolio->file_url;
-            $projectFileUrl = $this->storePrivateProductFile($request->file('produk_file'), $validated['nama'])
-                ?? $portofolio->project_file_url;
-            $pdfUrl = $this->resolveUpdatedPdf($request, $portofolio->pdf_url, $validated['nama']);
-
-            $portofolio->update([
-                'judul_proyek' => $validated['nama'],
-                'level' => ($validated['tingkat'] ?? null) ?: $portofolio->level,
-                'harga' => $numericPrice,
-                'deskripsi' => $validated['deskripsi'] ?? '',
-                'file_url' => $thumbnailUrl,
-                'pdf_url' => $pdfUrl,
-                'project_file_url' => $projectFileUrl,
-            ]);
-
-            return redirect()->route('admin.proyek')
-                ->with('success', "Proyek \"{$validated['nama']}\" berhasil diperbarui!");
-        }
 
         $produk = Produk::findOrFail((int) $id);
         $thumbnailUrl = $this->movePublicUpload($request->file('gambar_file'), 'uploads/products', $validated['nama'])
@@ -151,7 +93,7 @@ class AdminProductPageController extends Controller
 
         $produk->update([
             'nama_produk' => $validated['nama'],
-            'level' => ($validated['tingkat'] ?? null) ?: $produk->level,
+            'level' => ($validated['tingkat'] ?? null) ?: $this->normalizeLevel($produk->level),
             'format' => ($validated['format'] ?? null) ?: $produk->format,
             'deskripsi' => $validated['deskripsi'] ?? '',
             'harga' => $numericPrice,
@@ -160,35 +102,94 @@ class AdminProductPageController extends Controller
             'pdf_url' => $pdfUrl,
         ]);
 
-        $redirectRoute = $type === 'kursus' ? 'admin.kursus' : 'admin.produk-digital';
-        $label = $type === 'kursus' ? 'Kursus' : 'Produk Digital';
+        return redirect()->route($this->redirectRouteForType($type))
+            ->with('success', "{$this->labelForType($type)} \"{$validated['nama']}\" berhasil diperbarui!");
+    }
 
-        return redirect()->route($redirectRoute)
-            ->with('success', "{$label} \"{$validated['nama']}\" berhasil diperbarui!");
+    /**
+     * Unduh/pratinjau lampiran PDF privat dari storage lokal (khusus Admin).
+     */
+    public function downloadPdf(string $type, int|string $id): BinaryFileResponse
+    {
+        $this->normalizeType($type);
+        $produk = Produk::findOrFail((int) $id);
+        $pdfPath = $produk->pdf_url;
+
+        if (empty($pdfPath) || ! Storage::disk('local')->exists($pdfPath)) {
+            abort(404, 'Lampiran PDF tidak ditemukan.');
+        }
+
+        $safeFilename = Str::slug($produk->nama_produk).'.pdf';
+
+        return response()->download(Storage::disk('local')->path($pdfPath), $safeFilename);
+    }
+
+    private function resolveCategoryName(string $type): string
+    {
+        return match ($type) {
+            'kursus' => 'Courses',
+            'proyek' => 'Projects',
+            default => 'Digital Products',
+        };
+    }
+
+    private function defaultFormatForType(string $type): string
+    {
+        return match ($type) {
+            'kursus' => 'Video + Project',
+            'proyek' => 'Dokumentasi + Kode (ZIP)',
+            default => 'PDF + Code (ZIP)',
+        };
+    }
+
+    private function redirectRouteForType(string $type): string
+    {
+        return match ($type) {
+            'kursus' => 'admin.kursus',
+            'proyek' => 'admin.proyek',
+            default => 'admin.produk-digital',
+        };
+    }
+
+    private function labelForType(string $type): string
+    {
+        return match ($type) {
+            'kursus' => 'Kursus',
+            'proyek' => 'Proyek',
+            default => 'Produk Digital',
+        };
     }
 
     private function resolveUpdatedPdf(Request $request, ?string $currentPdfUrl, string $baseName): ?string
     {
-        $pdfUrl = $request->boolean('remove_pdf') ? null : $currentPdfUrl;
-        $uploadedPdf = $this->movePublicUpload($request->file('pdf_file'), 'uploads/pdfs', $baseName);
+        $uploadedPdf = $this->storePrivatePdfFile($request->file('pdf_file'), $baseName);
 
-        return $uploadedPdf ?? $pdfUrl;
+        if ($uploadedPdf !== null) {
+            if (! empty($currentPdfUrl) && Storage::disk('local')->exists($currentPdfUrl)) {
+                Storage::disk('local')->delete($currentPdfUrl);
+            }
+
+            return $uploadedPdf;
+        }
+
+        if ($request->boolean('remove_pdf')) {
+            if (! empty($currentPdfUrl) && Storage::disk('local')->exists($currentPdfUrl)) {
+                Storage::disk('local')->delete($currentPdfUrl);
+            }
+
+            return null;
+        }
+
+        return $currentPdfUrl;
     }
 
     private function normalizeLevel(?string $level): string
     {
-        $val = strtoupper(trim((string) $level));
-        if ($val === '' || str_contains($val, 'BEGINNER') || str_contains($val, 'PEMULA')) {
-            return 'Pemula';
-        }
-        if (str_contains($val, 'INTERMEDIATE') || str_contains($val, 'MENENGAH')) {
-            return 'Menengah';
-        }
-        if (str_contains($val, 'ADVANCED') || str_contains($val, 'LANJUT')) {
-            return 'Lanjut';
-        }
+        $normalized = LevelNormalizer::normalize($level);
 
-        return 'Pemula';
+        return in_array($normalized, LevelNormalizer::CANONICAL_LEVELS, true)
+            ? $normalized
+            : 'Pemula';
     }
 
     private function normalizeType(string $type): string
@@ -203,10 +204,16 @@ class AdminProductPageController extends Controller
      */
     private function validatePayload(Request $request): array
     {
+        if ($request->filled('tingkat')) {
+            $request->merge([
+                'tingkat' => LevelNormalizer::normalize((string) $request->input('tingkat')),
+            ]);
+        }
+
         return $request->validate([
             'type' => ['required', 'in:kursus,produk-digital,proyek'],
             'nama' => ['required', 'string', 'max:150'],
-            'tingkat' => ['nullable', 'string', 'max:100'],
+            'tingkat' => ['nullable', 'string', Rule::in(LevelNormalizer::CANONICAL_LEVELS)],
             'format' => ['nullable', 'string', 'max:100'],
             'harga' => ['nullable', 'string', 'max:50'],
             'deskripsi' => ['nullable', 'string'],
@@ -217,6 +224,7 @@ class AdminProductPageController extends Controller
             'remove_pdf' => ['nullable', 'boolean'],
         ], [
             'nama.required' => 'Nama wajib diisi.',
+            'tingkat.in' => 'Tingkatan harus berupa Pemula, Menengah, atau Lanjutan.',
             'gambar_file.image' => 'Thumbnail harus berupa file gambar.',
             'gambar_file.max' => 'Ukuran gambar maksimal 5 MB.',
             'produk_file.mimes' => 'Format file harus PDF, ZIP, RAR, SLX, DOC/DOCX, CSV, atau TXT.',
@@ -253,6 +261,17 @@ class AdminProductPageController extends Controller
         $fileName = Str::slug($baseName).'-'.time().'.'.$file->getClientOriginalExtension();
 
         return Storage::disk('local')->putFileAs('digital-products', $file, $fileName);
+    }
+
+    private function storePrivatePdfFile(?UploadedFile $file, string $baseName): ?string
+    {
+        if ($file === null) {
+            return null;
+        }
+
+        $fileName = Str::slug($baseName).'-'.time().'.pdf';
+
+        return Storage::disk('local')->putFileAs('product-pdfs', $file, $fileName);
     }
 
     private function parsePrice(?string $raw): float
