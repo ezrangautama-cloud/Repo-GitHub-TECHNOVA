@@ -447,7 +447,7 @@ export default function KursusSaya({
                                     {p.btnAction}
                                 </a>
                                 <Link
-                                    href="/produk/pengantar-iot"
+                                    href={`/produk-digital/${p.id}`}
                                     className="bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 font-bold text-xs px-3.5 py-1.5 rounded-xl transition shadow-2xs inline-block"
                                 >
                                     Lihat Detail
@@ -522,6 +522,12 @@ export default function KursusSaya({
                                 >
                                     Akses Berkas
                                 </a>
+                                <Link
+                                    href={`/proyek/${proj.id}`}
+                                    className="bg-white/10 border border-slate-700 hover:bg-white/20 text-white font-bold text-xs px-3.5 py-1.5 rounded-xl transition inline-block"
+                                >
+                                    Lihat Detail
+                                </Link>
                             </div>
                         </div>
                     ))}

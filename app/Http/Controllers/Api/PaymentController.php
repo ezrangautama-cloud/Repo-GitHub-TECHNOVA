@@ -14,7 +14,9 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
+use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
 class PaymentController extends Controller
 {
@@ -300,6 +302,49 @@ class PaymentController extends Controller
                 'video_url' => $categoryName === 'Courses' ? $product->file_url : null,
             ],
         ]);
+    }
+
+    /**
+     * Unduh lampiran PDF produk secara aman bagi pemilik akses atau Admin.
+     */
+    public function downloadPdf(Request $request, int|string $id): BinaryFileResponse|JsonResponse
+    {
+        $user = $request->user('sanctum') ?? $request->user();
+
+        if ($user === null) {
+            return response()->json([
+                'message' => 'Unauthenticated. Silakan login terlebih dahulu untuk mengunduh lampiran PDF.',
+            ], 401);
+        }
+
+        $product = Produk::find($id);
+
+        if ($product === null) {
+            return response()->json([
+                'message' => 'Produk tidak ditemukan.',
+            ], 404);
+        }
+
+        $hasAccess = $user->isAdmin() || $user->aksesProduks()
+            ->where('id_produk', $product->id)
+            ->where('status_akses', 'Unlocked')
+            ->exists();
+
+        if (! $hasAccess) {
+            return response()->json([
+                'message' => 'Akses ditolak. Anda belum memiliki akses ke lampiran produk ini.',
+            ], 403);
+        }
+
+        if (empty($product->pdf_url) || ! Storage::disk('local')->exists($product->pdf_url)) {
+            return response()->json([
+                'message' => 'Lampiran PDF belum tersedia di server.',
+            ], 404);
+        }
+
+        $safeFilename = Str::slug($product->nama_produk).'-lampiran.pdf';
+
+        return response()->download(Storage::disk('local')->path($product->pdf_url), $safeFilename);
     }
 
     /**

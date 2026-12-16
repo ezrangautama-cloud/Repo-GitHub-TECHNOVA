@@ -4,6 +4,7 @@ import Navbar from '@/Components/Navbar';
 import Footer from '@/Components/Footer';
 import { formatLevelLabel } from '@/utils/formatLevel';
 import { formatPriceLabel, parseNumericPrice } from '@/utils/catalogSort';
+import { getYouTubeEmbedUrl } from '@/utils/youtube';
 
 export default function Detail({ id, initialProject = null }) {
     const { auth } = usePage().props;
@@ -105,20 +106,14 @@ export default function Detail({ id, initialProject = null }) {
     const isUnlocked = Boolean(project.is_unlocked);
     const downloadUrl = project.download_url || `/api/projects/${project.id}/download`;
 
-    const deliverables = Array.isArray(project.yang_didapatkan) && project.yang_didapatkan.length > 0
-        ? project.yang_didapatkan
-        : [
-            'Skematik rangkaian & daftar komponen',
-            'Kode sumber / firmware siap dijalankan',
-            'Panduan instalasi, kalibrasi, & validasi sistem',
-        ];
-
-    const benefits = Array.isArray(project.manfaat) && project.manfaat.length > 0
-        ? project.manfaat
-        : [
-            'Memahami keputusan rekayasa dari spesifikasi hingga implementasi.',
-            'Mempercepat proses prototyping menggunakan berkas dan kode teruji.',
-        ];
+    const deliverables = Array.isArray(project.yang_didapatkan) ? project.yang_didapatkan : [];
+    const benefits = Array.isArray(project.manfaat) ? project.manfaat : [];
+    const materis = Array.isArray(project.materis) ? project.materis : [];
+    const hasBodySections =
+        deliverables.length > 0 ||
+        benefits.length > 0 ||
+        materis.length > 0 ||
+        Boolean(project.persyaratan);
 
     return (
         <div className="font-sans antialiased bg-[#F8FAFC] text-slate-900 min-h-screen flex flex-col selection:bg-cyan-500 selection:text-white">
@@ -174,18 +169,22 @@ export default function Detail({ id, initialProject = null }) {
                             </p>
 
                             <div className="mt-8 flex flex-wrap items-center gap-4 text-xs text-slate-300">
+                                {project.format && (
+                                    <div className="flex items-center gap-1.5">
+                                        <span className="text-cyan-400 font-bold">&#10003;</span>
+                                        <span>Format: {project.format}</span>
+                                    </div>
+                                )}
                                 <div className="flex items-center gap-1.5">
                                     <span className="text-cyan-400 font-bold">&#10003;</span>
-                                    <span>Dokumentasi &amp; skematik terstruktur</span>
+                                    <span>Tingkat {levelLabel}</span>
                                 </div>
-                                <div className="flex items-center gap-1.5">
-                                    <span className="text-cyan-400 font-bold">&#10003;</span>
-                                    <span>Kode sumber siap uji</span>
-                                </div>
-                                <div className="flex items-center gap-1.5">
-                                    <span className="text-cyan-400 font-bold">&#10003;</span>
-                                    <span>Tersimpan di portal akun Anda</span>
-                                </div>
+                                {materis.length > 0 && (
+                                    <div className="flex items-center gap-1.5">
+                                        <span className="text-cyan-400 font-bold">&#10003;</span>
+                                        <span>{materis.length} modul dokumentasi</span>
+                                    </div>
+                                )}
                             </div>
                         </div>
 
@@ -229,16 +228,28 @@ export default function Detail({ id, initialProject = null }) {
                             </div>
 
                             {isUnlocked ? (
-                                <a
-                                    href={downloadUrl}
-                                    onClick={() => showToast('Mengunduh berkas proyek...')}
-                                    className="w-full bg-[#00F0FF] hover:bg-cyan-300 text-[#061426] font-bold text-xs py-3 rounded-xl transition shadow-xs flex items-center justify-center gap-2 cursor-pointer active:scale-95"
-                                >
-                                    <svg className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth="2.5" viewBox="0 0 24 24">
-                                        <path strokeLinecap="round" strokeLinejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
-                                    </svg>
-                                    <span>Unduh Berkas Proyek</span>
-                                </a>
+                                <div className="space-y-2.5">
+                                    {project.is_file_ready !== false && (
+                                        <a
+                                            href={downloadUrl}
+                                            onClick={() => showToast('Mengunduh berkas proyek...')}
+                                            className="w-full bg-[#00F0FF] hover:bg-cyan-300 text-[#061426] font-bold text-xs py-3 rounded-xl transition shadow-xs flex items-center justify-center gap-2 cursor-pointer active:scale-95"
+                                        >
+                                            <svg className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth="2.5" viewBox="0 0 24 24">
+                                                <path strokeLinecap="round" strokeLinejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+                                            </svg>
+                                            <span>Unduh Berkas Proyek</span>
+                                        </a>
+                                    )}
+                                    {project.pdf_download_url && (
+                                        <a
+                                            href={project.pdf_download_url}
+                                            className="w-full bg-white/10 hover:bg-white/20 text-white font-bold text-xs py-2.5 rounded-xl border border-white/20 transition flex items-center justify-center gap-2"
+                                        >
+                                            <span>Unduh Lampiran PDF</span>
+                                        </a>
+                                    )}
+                                </div>
                             ) : isFree ? (
                                 authUser ? (
                                     <button
@@ -281,42 +292,116 @@ export default function Detail({ id, initialProject = null }) {
             <main className="flex-1 max-w-7xl mx-auto w-full px-6 py-12">
                 <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
                     <div className="lg:col-span-8 space-y-6">
-                        <div className="bg-white border border-slate-200/90 rounded-2xl p-6 shadow-xs">
-                            <h2 className="text-base font-bold text-slate-900 mb-4">
-                                Yang Akan Anda Dapatkan
-                            </h2>
-                            <div className="divide-y divide-slate-100">
-                                {deliverables.map((item, idx) => (
-                                    <div key={idx} className="py-3 flex items-center gap-3">
-                                        <span className="w-7 h-7 rounded-lg bg-slate-100 text-slate-700 text-xs font-mono font-bold flex items-center justify-center shrink-0">
-                                            {String(idx + 1).padStart(2, '0')}
-                                        </span>
-                                        <span className="text-xs font-bold text-slate-900">{item}</span>
-                                    </div>
-                                ))}
+                        {deliverables.length > 0 && (
+                            <div className="bg-white border border-slate-200/90 rounded-2xl p-6 shadow-xs">
+                                <h2 className="text-base font-bold text-slate-900 mb-4">
+                                    Yang Akan Anda Dapatkan
+                                </h2>
+                                <div className="divide-y divide-slate-100">
+                                    {deliverables.map((item, idx) => (
+                                        <div key={idx} className="py-3 flex items-center gap-3">
+                                            <span className="w-7 h-7 rounded-lg bg-slate-100 text-slate-700 text-xs font-mono font-bold flex items-center justify-center shrink-0">
+                                                {String(idx + 1).padStart(2, '0')}
+                                            </span>
+                                            <span className="text-xs font-bold text-slate-900">{item}</span>
+                                        </div>
+                                    ))}
+                                </div>
                             </div>
-                        </div>
+                        )}
 
-                        <div className="bg-white border border-slate-200/90 rounded-2xl p-6 shadow-xs">
-                            <h2 className="text-base font-bold text-slate-900 mb-3">
-                                Manfaat &amp; Tujuan Pembelajaran Proyek
-                            </h2>
-                            <ul className="space-y-2 text-xs text-slate-600 leading-relaxed">
-                                {benefits.map((b, idx) => (
-                                    <li key={idx} className="flex items-start gap-2">
-                                        <span className="text-cyan-600 font-bold mt-0.5">&#10003;</span>
-                                        <span>{b}</span>
-                                    </li>
-                                ))}
-                            </ul>
-                        </div>
+                        {materis.length > 0 && (
+                            <div className="bg-white border border-slate-200/90 rounded-2xl p-6 shadow-xs">
+                                <h2 className="text-base font-bold text-slate-900 mb-4">
+                                    Rincian Modul &amp; Dokumentasi ({materis.length})
+                                </h2>
+                                <div className="divide-y divide-slate-100">
+                                    {materis.map((mod, idx) => {
+                                        const embedUrl = !mod.is_locked ? getYouTubeEmbedUrl(mod.konten_url) : null;
+                                        return (
+                                            <div key={mod.id || idx} className="py-3.5 space-y-2.5">
+                                                <div className="flex items-start justify-between gap-3">
+                                                    <div className="flex items-start gap-3">
+                                                        <span className="w-7 h-7 rounded-lg bg-slate-100 text-slate-700 text-xs font-mono font-bold flex items-center justify-center shrink-0">
+                                                            {String(mod.urutan || idx + 1).padStart(2, '0')}
+                                                        </span>
+                                                        <div>
+                                                            {mod.judul_modul && (
+                                                                <span className="text-[10px] font-bold uppercase tracking-wider text-cyan-700 block">
+                                                                    {mod.judul_modul}
+                                                                </span>
+                                                            )}
+                                                            <h3 className="text-xs font-bold text-slate-900">{mod.judul_materi}</h3>
+                                                            {mod.deskripsi && (
+                                                                <p className="text-[11px] text-slate-500 mt-0.5 leading-relaxed">
+                                                                    {mod.deskripsi}
+                                                                </p>
+                                                            )}
+                                                        </div>
+                                                    </div>
+                                                    {!mod.is_locked && mod.konten_url && !embedUrl && (
+                                                        <a
+                                                            href={mod.konten_url}
+                                                            target="_blank"
+                                                            rel="noopener noreferrer"
+                                                            className="bg-[#0B1727] text-white text-[11px] font-bold px-3 py-1.5 rounded-lg shrink-0"
+                                                        >
+                                                            Buka &rarr;
+                                                        </a>
+                                                    )}
+                                                </div>
+
+                                                {embedUrl && (
+                                                    <div className="rounded-xl overflow-hidden border border-slate-200 aspect-video">
+                                                        <iframe
+                                                            src={embedUrl}
+                                                            title={mod.judul_materi}
+                                                            className="w-full h-full border-0"
+                                                            allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+                                                            allowFullScreen
+                                                        />
+                                                    </div>
+                                                )}
+                                            </div>
+                                        );
+                                    })}
+                                </div>
+                            </div>
+                        )}
+
+                        {benefits.length > 0 && (
+                            <div className="bg-white border border-slate-200/90 rounded-2xl p-6 shadow-xs">
+                                <h2 className="text-base font-bold text-slate-900 mb-3">
+                                    Manfaat &amp; Tujuan Pembelajaran Proyek
+                                </h2>
+                                <ul className="space-y-2 text-xs text-slate-600 leading-relaxed">
+                                    {benefits.map((b, idx) => (
+                                        <li key={idx} className="flex items-start gap-2">
+                                            <span className="text-cyan-600 font-bold mt-0.5">&#10003;</span>
+                                            <span>{b}</span>
+                                        </li>
+                                    ))}
+                                </ul>
+                            </div>
+                        )}
 
                         {project.persyaratan && (
                             <div className="bg-white border border-slate-200/90 rounded-2xl p-6 shadow-xs">
                                 <h2 className="text-base font-bold text-slate-900 mb-2">
                                     Persyaratan Perangkat &amp; Lingkungan
                                 </h2>
-                                <p className="text-xs text-slate-600 leading-relaxed">{project.persyaratan}</p>
+                                <p className="text-xs text-slate-600 leading-relaxed whitespace-pre-line">{project.persyaratan}</p>
+                            </div>
+                        )}
+
+                        {!hasBodySections && project.deskripsi && (
+                            <div className="bg-white border border-slate-200/90 rounded-2xl p-6 shadow-xs">
+                                <h2 className="text-base font-bold text-slate-900 mb-2">
+                                    Ringkasan Proyek
+                                </h2>
+                                <p className="text-xs text-slate-600 leading-relaxed whitespace-pre-line">
+                                    {project.deskripsi}
+                                </p>
                             </div>
                         )}
                     </div>

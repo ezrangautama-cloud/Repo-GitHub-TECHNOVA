@@ -4,8 +4,8 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Models\Produk;
-use App\Models\ProdukMateri;
 use App\Support\LevelNormalizer;
+use App\Support\ProductDetailFormatter;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
@@ -106,66 +106,9 @@ class DigitalProductController extends Controller
             ], 404);
         }
 
-        $accessStatus = 'None';
-        $isUnlocked = false;
-
-        if ($user !== null) {
-            if ($user->isAdmin()) {
-                $accessStatus = 'Unlocked';
-                $isUnlocked = true;
-            } else {
-                $userAccess = $user->aksesProduks()
-                    ->where('id_produk', $product->id)
-                    ->first();
-
-                if ($userAccess !== null) {
-                    $accessStatus = $userAccess->status_akses;
-                    $isUnlocked = ($accessStatus === 'Unlocked');
-                }
-            }
-        }
-
-        $fileExists = ! empty($product->file_url) && Storage::disk('local')->exists($product->file_url);
-        $harga = (float) $product->harga;
-
-        $materis = $product->materis->map(function (ProdukMateri $materi) use ($isUnlocked): array {
-            $canAccess = $isUnlocked || $materi->is_preview;
-
-            return [
-                'id' => $materi->id,
-                'judul_modul' => $materi->judul_modul,
-                'judul_materi' => $materi->judul_materi,
-                'deskripsi' => $materi->deskripsi,
-                'tipe' => $materi->tipe,
-                'durasi' => $materi->durasi,
-                'urutan' => $materi->urutan,
-                'is_preview' => $materi->is_preview,
-                'is_locked' => ! $canAccess,
-                'konten_url' => $canAccess ? $materi->konten_url : null,
-            ];
-        });
-
         return response()->json([
             'message' => 'Digital product detail retrieved successfully.',
-            'data' => [
-                'id' => $product->id,
-                'nama_produk' => $product->nama_produk,
-                'level' => $product->level,
-                'format' => $product->format,
-                'deskripsi' => $product->deskripsi,
-                'manfaat' => $product->manfaat,
-                'yang_didapatkan' => $product->yang_didapatkan,
-                'persyaratan' => $product->persyaratan,
-                'harga' => $harga,
-                'is_free' => $harga <= 0,
-                'thumbnail_url' => $product->thumbnail_url,
-                'access_status' => $accessStatus,
-                'is_unlocked' => $isUnlocked,
-                'is_file_ready' => $fileExists,
-                'download_url' => $isUnlocked ? url("/api/digital-products/{$product->id}/download") : null,
-                'materis_count' => $materis->count(),
-                'materis' => $materis,
-            ],
+            'data' => ProductDetailFormatter::formatDetail($product, $user, 'digital'),
         ]);
     }
 

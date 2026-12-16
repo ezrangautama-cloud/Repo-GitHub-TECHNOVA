@@ -59,7 +59,7 @@ export default function ProdukDigital({ initialProducts = null }) {
     };
 
     const [products, setProducts] = useState(() => {
-        if (Array.isArray(initialProducts) && initialProducts.length > 0) {
+        if (Array.isArray(initialProducts)) {
             return initialProducts.map(mapProductData);
         }
         return FALLBACK_PRODUCTS.map((item) => ({

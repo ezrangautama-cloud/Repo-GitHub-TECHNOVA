@@ -8,6 +8,7 @@ use App\Models\Produk;
 use App\Models\Transaksi;
 use App\Models\User;
 use App\Services\MidtransService;
+use App\Support\ProductDetailFormatter;
 use Illuminate\Auth\Events\Registered;
 use Illuminate\Foundation\Auth\EmailVerificationRequest;
 use Illuminate\Http\Request;
@@ -298,16 +299,15 @@ Route::middleware(['auth', 'verified'])->group(function () {
             ]);
         }
 
-        $isUnlocked = $user->isAdmin() || $user->aksesProduks()
-            ->where('id_produk', $course->id)
-            ->where('status_akses', 'Unlocked')
-            ->exists();
+        $isUnlocked = ProductDetailFormatter::resolveAccess($user, $course)['is_unlocked'];
+        $lessonsCollection = collect(ProductDetailFormatter::formatMateris($course, $isUnlocked, true));
 
         $selectedLesson = is_numeric($lessonId)
-            ? $course->materis->firstWhere('id', (int) $lessonId)
-            : $course->materis->first();
+            ? $lessonsCollection->firstWhere('id', (int) $lessonId)
+            : $lessonsCollection->first();
 
-        if (! $isUnlocked && ! ($selectedLesson?->is_preview ?? false)) {
+        $canAccessSelected = $isUnlocked || (bool) ($selectedLesson['is_preview'] ?? false);
+        if (! $canAccessSelected) {
             abort(403, 'Akses ditolak. Anda belum memiliki akses ke kursus ini.');
         }
 
@@ -317,29 +317,14 @@ Route::middleware(['auth', 'verified'])->group(function () {
             'level' => $course->level,
             'format' => $course->format,
             'deskripsi' => $course->deskripsi,
+            'video_url' => $isUnlocked ? $course->file_url : null,
+            'pdf_download_url' => ProductDetailFormatter::formatDetail($course, $user, 'course')['pdf_download_url'],
         ];
-
-        $lessons = $course->materis->map(function ($m) use ($isUnlocked) {
-            $canAccess = $isUnlocked || $m->is_preview;
-
-            return [
-                'id' => $m->id,
-                'judul_modul' => $m->judul_modul,
-                'judul_materi' => $m->judul_materi,
-                'deskripsi' => $m->deskripsi,
-                'tipe' => $m->tipe,
-                'durasi' => $m->durasi,
-                'urutan' => $m->urutan,
-                'is_preview' => $m->is_preview,
-                'is_locked' => ! $canAccess,
-                'konten_url' => $canAccess ? $m->konten_url : null,
-            ];
-        })->values();
 
         return Inertia::render('MateriBelajar', [
             'initialCourse' => $courseData,
-            'initialLessons' => $lessons,
-            'initialLessonId' => $selectedLesson?->id,
+            'initialLessons' => $lessonsCollection->values()->all(),
+            'initialLessonId' => $selectedLesson['id'] ?? null,
             'hasCourseAccess' => $isUnlocked,
         ]);
     })->name('kursus-saya.materi');
@@ -495,13 +480,12 @@ Route::get('/proyek', function () {
     ]);
 })->name('proyek');
 
-Route::get('/proyek/{id}', function ($id) {
+Route::get('/proyek/{id}', function (Request $request, $id) {
     $project = is_numeric($id)
-        ? Produk::with('kategori')
+        ? Produk::with(['kategori', 'materis'])
             ->where('id', (int) $id)
             ->whereHas('kategori', fn ($q) => $q->where('nama_kategori', 'Projects'))
             ->first()
-            ?->makeHidden(['file_url', 'pdf_url'])
         : null;
 
     if ($project === null) {
@@ -510,7 +494,7 @@ Route::get('/proyek/{id}', function ($id) {
 
     return Inertia::render('Proyek/Detail', [
         'id' => $project->id,
-        'initialProject' => $project,
+        'initialProject' => ProductDetailFormatter::formatDetail($project, $request->user(), 'project'),
     ]);
 })->whereNumber('id')->name('proyek.show');
 
@@ -572,57 +556,67 @@ Route::get('/alat/resistor-led', function () {
 Route::get('/kursus/pengantar-iot', function (Request $request) {
     $course = Produk::with(['kategori', 'materis'])
         ->where('nama_produk', 'Pengantar IoT')
-        ->first()
-        ?->makeHidden(['file_url', 'pdf_url']);
+        ->first();
 
-    $user = $request->user();
-    $isUnlocked = $course !== null && $user !== null && (
-        $user->isAdmin() || $user->aksesProduks()
-            ->where('id_produk', $course->id)
-            ->where('status_akses', 'Unlocked')
-            ->exists()
-    );
+    $formatted = $course !== null
+        ? ProductDetailFormatter::formatDetail($course, $request->user(), 'course')
+        : null;
 
     return Inertia::render('Admin/ProdukDetail', [
-        'course' => $course,
-        'initialIsUnlocked' => $isUnlocked,
+        'course' => $formatted,
+        'initialIsUnlocked' => (bool) ($formatted['is_unlocked'] ?? false),
     ]);
 })->name('kursus.detail');
 
 Route::get('/kursus/{id}', function (Request $request, $id) {
     $course = $id === 'pengantar-iot'
         ? Produk::with(['kategori', 'materis'])->where('nama_produk', 'Pengantar IoT')->first()
-        : (is_numeric($id) ? Produk::with(['kategori', 'materis'])->find((int) $id) : null);
+        : (is_numeric($id)
+            ? Produk::with(['kategori', 'materis'])
+                ->where('id', (int) $id)
+                ->whereHas('kategori', fn ($q) => $q->where('nama_kategori', 'Courses'))
+                ->first()
+            : null);
 
-    $course?->makeHidden(['file_url', 'pdf_url']);
-
-    $user = $request->user();
-    $isUnlocked = $course !== null && $user !== null && (
-        $user->isAdmin() || $user->aksesProduks()
-            ->where('id_produk', $course->id)
-            ->where('status_akses', 'Unlocked')
-            ->exists()
-    );
+    $formatted = $course !== null
+        ? ProductDetailFormatter::formatDetail($course, $request->user(), 'course')
+        : null;
 
     return Inertia::render('Admin/ProdukDetail', [
-        'course' => $course,
-        'initialIsUnlocked' => $isUnlocked,
+        'course' => $formatted,
+        'initialIsUnlocked' => (bool) ($formatted['is_unlocked'] ?? false),
     ]);
 })->name('kursus.show');
 
-Route::get('/produk-digital/{id}', function ($id) {
+Route::get('/produk-digital/{id}', function (Request $request, $id) {
     $product = is_numeric($id)
-        ? Produk::with('kategori')->find((int) $id)?->makeHidden(['file_url', 'pdf_url'])
+        ? Produk::with(['kategori', 'materis'])
+            ->where('id', (int) $id)
+            ->whereHas('kategori', fn ($q) => $q->where('nama_kategori', 'Digital Products'))
+            ->first()
         : null;
 
     return Inertia::render('ProdukDigital/Detail', [
-        'id' => $id,
-        'initialProduct' => $product,
+        'id' => is_numeric($id) ? (int) $id : null,
+        'initialProduct' => $product !== null
+            ? ProductDetailFormatter::formatDetail($product, $request->user(), 'digital')
+            : null,
     ]);
 })->name('produk-digital.detail');
 
-Route::get('/produk/pengantar-iot', function () {
-    return Inertia::render('Admin/ProdukDetail');
+Route::get('/produk/pengantar-iot', function (Request $request) {
+    $course = Produk::with(['kategori', 'materis'])
+        ->where('nama_produk', 'Pengantar IoT')
+        ->first();
+
+    $formatted = $course !== null
+        ? ProductDetailFormatter::formatDetail($course, $request->user(), 'course')
+        : null;
+
+    return Inertia::render('Admin/ProdukDetail', [
+        'course' => $formatted,
+        'initialIsUnlocked' => (bool) ($formatted['is_unlocked'] ?? false),
+    ]);
 })->name('produk.detail');
 
 Route::get('/detail-produk', function () {

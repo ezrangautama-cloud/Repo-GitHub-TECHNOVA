@@ -17,7 +17,14 @@ export default function Ringkasan({ product = null }) {
     const itemMeta = product ? `${product.level || 'Semua Level'} · ${product.format || 'Video + Proyek'}` : 'Pemula · 18 materi · Video + Proyek';
     const itemPrice = Number(product?.harga ?? 149000);
     const formattedPrice = `Rp${itemPrice.toLocaleString('id-ID')}`;
-    const backHref = product?.id ? `/kursus/${product.id}` : '/kursus/pengantar-iot';
+    const categoryName = product?.kategori?.nama_kategori || '';
+    const backHref = product?.id
+        ? categoryName === 'Digital Products'
+            ? `/produk-digital/${product.id}`
+            : categoryName === 'Projects'
+              ? `/proyek/${product.id}`
+              : `/kursus/${product.id}`
+        : '/kursus';
 
     const handleContinue = () => {
         if (!agreed) return;

@@ -68,7 +68,7 @@ export default function Proyek({ initialProjects = null }) {
     };
 
     const [projects, setProjects] = useState(() => {
-        if (Array.isArray(initialProjects) && initialProjects.length > 0) {
+        if (Array.isArray(initialProjects)) {
             return initialProjects.map(mapProjectData);
         }
         return FALLBACK_PROJECTS;

@@ -69,7 +69,7 @@ export default function Kursus({ initialCourses = null }) {
     };
 
     const [courses, setCourses] = useState(() => {
-        if (Array.isArray(initialCourses) && initialCourses.length > 0) {
+        if (Array.isArray(initialCourses)) {
             return initialCourses.map(mapCourseData);
         }
         return FALLBACK_COURSES.map((item) => ({

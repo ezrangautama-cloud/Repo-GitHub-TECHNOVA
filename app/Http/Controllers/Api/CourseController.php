@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Produk;
 use App\Models\ProdukMateri;
 use App\Support\LevelNormalizer;
+use App\Support\ProductDetailFormatter;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -103,63 +104,9 @@ class CourseController extends Controller
             ], 404);
         }
 
-        $accessStatus = 'None';
-        $isUnlocked = false;
-
-        if ($user !== null) {
-            if ($user->isAdmin()) {
-                $accessStatus = 'Unlocked';
-                $isUnlocked = true;
-            } else {
-                $userAccess = $user->aksesProduks()
-                    ->where('id_produk', $course->id)
-                    ->first();
-
-                if ($userAccess !== null) {
-                    $accessStatus = $userAccess->status_akses;
-                    $isUnlocked = ($accessStatus === 'Unlocked');
-                }
-            }
-        }
-
-        $harga = (float) $course->harga;
-        $materis = $course->materis->map(function (ProdukMateri $materi) use ($isUnlocked): array {
-            $canAccess = $isUnlocked || $materi->is_preview;
-
-            return [
-                'id' => $materi->id,
-                'judul_modul' => $materi->judul_modul,
-                'judul_materi' => $materi->judul_materi,
-                'deskripsi' => $materi->deskripsi,
-                'tipe' => $materi->tipe,
-                'durasi' => $materi->durasi,
-                'urutan' => $materi->urutan,
-                'is_preview' => $materi->is_preview,
-                'is_locked' => ! $canAccess,
-                'konten_url' => $canAccess ? $materi->konten_url : null,
-            ];
-        });
-
         return response()->json([
             'message' => 'Course detail retrieved successfully.',
-            'data' => [
-                'id' => $course->id,
-                'nama_produk' => $course->nama_produk,
-                'level' => $course->level,
-                'format' => $course->format,
-                'deskripsi' => $course->deskripsi,
-                'manfaat' => $course->manfaat,
-                'yang_didapatkan' => $course->yang_didapatkan,
-                'persyaratan' => $course->persyaratan,
-                'harga' => $harga,
-                'is_free' => $harga <= 0,
-                'thumbnail_url' => $course->thumbnail_url,
-                'access_status' => $accessStatus,
-                'is_unlocked' => $isUnlocked,
-                'video_url' => $isUnlocked ? $course->file_url : null,
-                'materis_count' => $materis->count(),
-                'materis' => $materis,
-            ],
+            'data' => ProductDetailFormatter::formatDetail($course, $user, 'course'),
         ]);
     }
 
@@ -183,20 +130,48 @@ class CourseController extends Controller
             ], 404);
         }
 
+        $isUnlocked = ProductDetailFormatter::resolveAccess($user, $course)['is_unlocked'];
+
+        if ((int) $lessonId === 0 && $course->materis->isEmpty() && ! empty($course->file_url)) {
+            if (! $isUnlocked) {
+                return response()->json([
+                    'message' => 'Akses ditolak. Silakan beli atau aktifkan kursus terlebih dahulu untuk membuka materi ini.',
+                ], 403);
+            }
+
+            return response()->json([
+                'message' => 'Materi kursus berhasil diambil.',
+                'data' => [
+                    'course' => [
+                        'id' => $course->id,
+                        'nama_produk' => $course->nama_produk,
+                        'level' => $course->level,
+                        'format' => $course->format,
+                    ],
+                    'lesson' => [
+                        'id' => 0,
+                        'judul_modul' => 'Materi Utama',
+                        'judul_materi' => $course->nama_produk,
+                        'deskripsi' => $course->deskripsi,
+                        'tipe' => 'video',
+                        'konten_url' => $course->file_url,
+                        'durasi' => 'Video',
+                        'urutan' => 1,
+                        'is_preview' => false,
+                    ],
+                    'previous_lesson' => null,
+                    'next_lesson' => null,
+                    'all_lessons' => ProductDetailFormatter::formatMateris($course, true, true),
+                ],
+            ]);
+        }
+
         $lesson = $course->materis->firstWhere('id', (int) $lessonId);
 
         if ($lesson === null) {
             return response()->json([
                 'message' => 'Materi kursus tidak ditemukan.',
             ], 404);
-        }
-
-        $isUnlocked = false;
-        if ($user !== null) {
-            $isUnlocked = $user->isAdmin() || $user->aksesProduks()
-                ->where('id_produk', $course->id)
-                ->where('status_akses', 'Unlocked')
-                ->exists();
         }
 
         if (! $lesson->is_preview && ! $isUnlocked) {

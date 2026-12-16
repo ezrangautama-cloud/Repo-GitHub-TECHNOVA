@@ -4,8 +4,8 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Models\Produk;
-use App\Models\ProdukMateri;
 use App\Support\LevelNormalizer;
+use App\Support\ProductDetailFormatter;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
@@ -108,68 +108,9 @@ class ProjectController extends Controller
             ], 404);
         }
 
-        $accessStatus = 'None';
-        $isUnlocked = false;
-
-        if ($user !== null) {
-            if ($user->isAdmin()) {
-                $accessStatus = 'Unlocked';
-                $isUnlocked = true;
-            } else {
-                $userAccess = $user->aksesProduks()
-                    ->where('id_produk', $project->id)
-                    ->first();
-
-                if ($userAccess !== null) {
-                    $accessStatus = $userAccess->status_akses;
-                    $isUnlocked = ($accessStatus === 'Unlocked');
-                }
-            }
-        }
-
-        $fileExists = ! empty($project->file_url) && Storage::disk('local')->exists($project->file_url);
-        $harga = (float) $project->harga;
-
-        $materis = $project->materis->map(function (ProdukMateri $materi) use ($isUnlocked): array {
-            $canAccessMateri = $isUnlocked || $materi->is_preview;
-
-            return [
-                'id' => $materi->id,
-                'judul_modul' => $materi->judul_modul,
-                'judul_materi' => $materi->judul_materi,
-                'deskripsi' => $materi->deskripsi,
-                'tipe' => $materi->tipe,
-                'durasi' => $materi->durasi,
-                'urutan' => $materi->urutan,
-                'is_preview' => $materi->is_preview,
-                'is_locked' => ! $canAccessMateri,
-                'konten_url' => $canAccessMateri ? $materi->konten_url : null,
-            ];
-        });
-
         return response()->json([
             'message' => 'Project detail retrieved successfully.',
-            'data' => [
-                'id' => $project->id,
-                'nama_produk' => $project->nama_produk,
-                'level' => $project->level,
-                'format' => $project->format,
-                'deskripsi' => $project->deskripsi,
-                'manfaat' => $project->manfaat,
-                'yang_didapatkan' => $project->yang_didapatkan,
-                'persyaratan' => $project->persyaratan,
-                'harga' => $harga,
-                'is_free' => $harga <= 0,
-                'thumbnail_url' => $project->thumbnail_url,
-                'access_status' => $accessStatus,
-                'is_unlocked' => $isUnlocked,
-                'is_file_ready' => $fileExists,
-                'download_url' => $isUnlocked && $fileExists
-                    ? url("/api/projects/{$project->id}/download")
-                    : null,
-                'materis_count' => $materis->count(),
-                'materis' => $materis,
-            ],
+            'data' => ProductDetailFormatter::formatDetail($project, $user, 'project'),
         ]);
     }
 

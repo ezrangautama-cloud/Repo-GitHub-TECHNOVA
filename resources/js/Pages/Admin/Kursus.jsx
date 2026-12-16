@@ -69,16 +69,19 @@ export default function Kursus() {
         fetch('/api/courses')
             .then((res) => (res.ok ? res.json() : null))
             .then((json) => {
-                if (Array.isArray(json?.data) && json.data.length > 0) {
+                if (Array.isArray(json?.data)) {
                     setCourses(
-                        json.data.map((c) => ({
-                            id: c.id,
-                            nama: c.nama_produk,
-                            tingkat: formatLevelLabel(c.level, 'Pemula'),
-                            harga: typeof c.harga === 'number' ? `Rp ${Number(c.harga).toLocaleString('id-ID')}` : (c.harga || 'Rp 0'),
-                            deskripsi: c.deskripsi || '',
-                            gambar: c.thumbnail_url || '',
-                        }))
+                        json.data.map((c) => {
+                            const hargaNum = Number(c.harga || 0);
+                            return {
+                                id: c.id,
+                                nama: c.nama_produk,
+                                tingkat: formatLevelLabel(c.level, 'Pemula'),
+                                harga: hargaNum > 0 ? `Rp ${hargaNum.toLocaleString('id-ID')}` : 'Gratis',
+                                deskripsi: c.deskripsi || '',
+                                gambar: c.thumbnail_url || '',
+                            };
+                        })
                     );
                 }
             })
@@ -109,10 +112,28 @@ export default function Kursus() {
         setTimeout(() => setToastMessage(''), 3500);
     };
 
-    const handleDelete = (id, name) => {
-        if (confirm(`Apakah Anda yakin ingin menghapus kursus "${name}"?`)) {
-            setCourses(courses.filter((c) => c.id !== id));
-            showToast(`Kursus "${name}" berhasil dihapus.`);
+    const handleDelete = async (id, name) => {
+        if (!confirm(`Apakah Anda yakin ingin menghapus kursus "${name}"?`)) {
+            return;
+        }
+        try {
+            const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
+            const res = await fetch(`/api/admin/products/${id}`, {
+                method: 'DELETE',
+                headers: {
+                    Accept: 'application/json',
+                    'X-CSRF-TOKEN': csrfToken,
+                },
+            });
+            if (res.ok) {
+                setCourses((prev) => prev.filter((c) => c.id !== id));
+                showToast(`Kursus "${name}" berhasil dihapus.`);
+            } else {
+                const err = await res.json().catch(() => ({}));
+                showToast(err.message || 'Gagal menghapus kursus.');
+            }
+        } catch {
+            showToast('Terjadi kesalahan jaringan saat menghapus data.');
         }
     };
 
@@ -276,8 +297,8 @@ export default function Kursus() {
                                 paginatedCourses.map((item) => (
                                     <tr key={item.id} className="hover:bg-slate-50/60 transition group">
                                         <td className="py-4 px-4 font-bold text-slate-900">
-                                            <Link 
-                                                href={`/kursus/pengantar-iot`} 
+                                            <Link
+                                                href={`/kursus/${item.id}`}
                                                 className="hover:text-cyan-600 transition"
                                             >
                                                 {item.nama}

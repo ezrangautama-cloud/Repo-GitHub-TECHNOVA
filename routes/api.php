@@ -48,6 +48,9 @@ Route::get('/projects', [ProjectController::class, 'index']);
 Route::get('/projects/{id}', [ProjectController::class, 'show']);
 Route::get('/projects/{id}/download', [ProjectController::class, 'download']);
 
+// Digital Products & Project PDF Attachment Download (Auth checked inside controller)
+Route::get('/products/{id}/pdf', [PaymentController::class, 'downloadPdf']);
+
 // Digital Products Routes
 Route::get('/digital-products', [DigitalProductController::class, 'index']);
 Route::get('/digital-products/{id}', [DigitalProductController::class, 'show']);

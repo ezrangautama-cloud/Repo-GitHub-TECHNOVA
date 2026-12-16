@@ -259,7 +259,12 @@ export default function Proyek({ title = 'Pengelolaan proyek', activeMenu = 'pro
                                 paginatedProjects.map((item) => (
                                     <tr key={item.id} className="hover:bg-slate-50/60 transition group">
                                         <td className="py-4 px-4 font-bold text-slate-900">
-                                            {item.nama}
+                                            <Link
+                                                href={activeMenu === 'produk-digital' ? `/produk-digital/${item.id}` : `/proyek/${item.id}`}
+                                                className="hover:text-cyan-600 transition"
+                                            >
+                                                {item.nama}
+                                            </Link>
                                         </td>
                                         <td className="py-4 px-4 text-slate-600 font-medium">
                                             {item.tingkat}
