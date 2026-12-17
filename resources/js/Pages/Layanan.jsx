@@ -1,7 +1,8 @@
 import React, { useEffect, useState } from 'react';
-import { Head, Link } from '@inertiajs/react';
+import { Head, Link, usePage } from '@inertiajs/react';
 import Navbar from '@/Components/Navbar';
 import Footer from '@/Components/Footer';
+import { buildCsrfHeaders } from '@/utils/csrf';
 
 const FALLBACK_SERVICES = [
     {
@@ -51,13 +52,18 @@ const FALLBACK_SERVICES = [
 ];
 
 export default function Layanan({ initialServices = null }) {
+    const { auth } = usePage().props;
+    const authUser = auth?.user || null;
+
     const [searchQuery, setSearchQuery] = useState('');
     const [selectedCategory, setSelectedCategory] = useState('Semua');
     const [modalOpen, setModalOpen] = useState(false);
     const [selectedServiceForModal, setSelectedServiceForModal] = useState('');
+    const [consultName, setConsultName] = useState(authUser?.name || '');
     const [consultDescription, setConsultDescription] = useState('');
-    const [consultEmail, setConsultEmail] = useState('');
-    const [consultWhatsapp, setConsultWhatsapp] = useState('');
+    const [consultEmail, setConsultEmail] = useState(authUser?.email || '');
+    const [consultWhatsapp, setConsultWhatsapp] = useState(authUser?.no_whatsapp || '');
+    const [consultError, setConsultError] = useState('');
     const [isSubmitting, setIsSubmitting] = useState(false);
     const [toastMessage, setToastMessage] = useState('');
 
@@ -116,13 +122,19 @@ export default function Layanan({ initialServices = null }) {
 
     const handleOpenModal = (serviceName) => {
         setSelectedServiceForModal(serviceName);
+        setConsultError('');
         setModalOpen(true);
     };
 
     const handleConsultSubmit = async (e) => {
         e.preventDefault();
+        setConsultError('');
         if (!consultDescription.trim()) {
-            showToast('Harap tuliskan deskripsi kebutuhan Anda.');
+            setConsultError('Harap tuliskan deskripsi kebutuhan Anda.');
+            return;
+        }
+        if (!consultEmail.trim() && !consultWhatsapp.trim()) {
+            setConsultError('Harap isi Email atau Nomor WhatsApp.');
             return;
         }
 
@@ -130,26 +142,31 @@ export default function Layanan({ initialServices = null }) {
         try {
             const res = await fetch('/api/services/request', {
                 method: 'POST',
-                headers: {
+                credentials: 'same-origin',
+                headers: buildCsrfHeaders({
                     'Content-Type': 'application/json',
-                    Accept: 'application/json',
-                },
+                }),
                 body: JSON.stringify({
                     tipe: selectedServiceForModal || 'Konsultasi Layanan',
-                    deskripsi: consultDescription,
-                    email: consultEmail,
-                    whatsapp: consultWhatsapp,
+                    nama: consultName.trim() || authUser?.name || undefined,
+                    deskripsi: consultDescription.trim(),
+                    email: consultEmail.trim() || undefined,
+                    whatsapp: consultWhatsapp.trim() || undefined,
                 }),
             });
 
-            const json = await res.json();
-            const ticketId = json?.data?.id || 'REQ-' + Math.floor(10000 + Math.random() * 90000);
+            const json = await res.json().catch(() => ({}));
+            if (!res.ok) {
+                setConsultError(json?.message || 'Gagal mengirim permintaan layanan. Periksa kembali isian Anda.');
+                return;
+            }
+
+            const ticketId = json?.data?.kode_permintaan || json?.data?.id || 'Terkirim';
             setModalOpen(false);
             setConsultDescription('');
-            showToast(`Permintaan layanan #${ticketId} berhasil dikirim! Tim TECHNOVA akan segera menghubungi Anda.`);
+            showToast(`Permintaan layanan ${ticketId} berhasil dikirim! Tim TECHNOVA akan segera menghubungi Anda.`);
         } catch {
-            setModalOpen(false);
-            showToast('Permintaan layanan berhasil disimpan.');
+            setConsultError('Terjadi kesalahan jaringan. Silakan coba lagi.');
         } finally {
             setIsSubmitting(false);
         }
@@ -191,6 +208,12 @@ export default function Layanan({ initialServices = null }) {
                         </div>
 
                         <form onSubmit={handleConsultSubmit} className="space-y-4 py-4">
+                            {consultError && (
+                                <div className="bg-red-50 border border-red-200 text-red-700 rounded-xl px-3.5 py-2.5 text-xs font-semibold">
+                                    {consultError}
+                                </div>
+                            )}
+
                             <div>
                                 <label className="block text-xs font-bold text-slate-700 mb-1.5">
                                     Layanan yang Dipilih
@@ -200,6 +223,19 @@ export default function Layanan({ initialServices = null }) {
                                     value={selectedServiceForModal}
                                     readOnly
                                     className="w-full px-3.5 py-2.5 bg-slate-100 border border-slate-200 rounded-xl text-xs text-slate-700 font-bold"
+                                />
+                            </div>
+
+                            <div>
+                                <label className="block text-xs font-bold text-slate-700 mb-1.5">
+                                    Nama Lengkap
+                                </label>
+                                <input
+                                    type="text"
+                                    value={consultName}
+                                    onChange={(e) => setConsultName(e.target.value)}
+                                    placeholder="Nama lengkap Anda"
+                                    className="w-full px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-800"
                                 />
                             </div>
 

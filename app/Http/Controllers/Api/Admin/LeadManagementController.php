@@ -4,11 +4,60 @@ namespace App\Http\Controllers\Api\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\PesanLead;
+use App\Notifications\BalasanKonsultasiNotification;
+use App\Services\WhatsAppService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
 class LeadManagementController extends Controller
 {
+    public function __construct(
+        private readonly WhatsAppService $whatsAppService
+    ) {}
+
+    /**
+     * Tambah prospek / catatan konsultasi secara manual oleh Admin.
+     */
+    public function store(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'nama_pengirim' => ['required', 'string', 'min:2', 'max:100'],
+            'email' => ['required_without:no_whatsapp', 'nullable', 'email', 'max:150'],
+            'no_whatsapp' => ['required_without:email', 'nullable', 'string', 'min:8', 'max:20'],
+            'pesan' => ['required', 'string', 'min:3', 'max:2500'],
+            'status_lead' => ['nullable', 'string', 'in:New,Follow Up,Closed'],
+            'tipe_konsultasi' => ['nullable', 'string', 'in:general,service,calculator_electrical,calculator_solar'],
+            'data_tambahan' => ['nullable', 'array'],
+        ], [
+            'nama_pengirim.required' => 'Nama prospek wajib diisi.',
+            'email.required_without' => 'Email atau nomor WhatsApp wajib diisi.',
+            'no_whatsapp.required_without' => 'Nomor WhatsApp atau email wajib diisi.',
+            'pesan.required' => 'Catatan prospek wajib diisi.',
+        ]);
+
+        $rawWa = $validated['no_whatsapp'] ?? null;
+        $normalizedWa = ! empty($rawWa) ? $this->whatsAppService->normalizePhoneNumber((string) $rawWa) : null;
+
+        $lead = PesanLead::create([
+            'kode_permintaan' => PesanLead::generateKodePermintaan(),
+            'nama_pengirim' => $validated['nama_pengirim'],
+            'email' => $validated['email'] ?? null,
+            'no_whatsapp' => $normalizedWa,
+            'pesan' => $validated['pesan'],
+            'status_lead' => $validated['status_lead'] ?? 'New',
+            'tipe_konsultasi' => $validated['tipe_konsultasi'] ?? 'general',
+            'data_tambahan' => $validated['data_tambahan'] ?? null,
+            'tanggal_pesan' => now(),
+        ]);
+
+        $lead->load(['user:id,name,email', 'responder:id,name,email']);
+
+        return response()->json([
+            'message' => 'Data prospek berhasil disimpan.',
+            'data' => $lead,
+        ], 201);
+    }
+
     /**
      * Tampilkan daftar consultation leads dengan paginasi dan filter opsional.
      */
@@ -124,6 +173,8 @@ class LeadManagementController extends Controller
         ]);
 
         $lead->load(['user:id,name,email,no_whatsapp', 'responder:id,name,email']);
+
+        BalasanKonsultasiNotification::notifySender($lead);
 
         return response()->json([
             'message' => 'Balasan admin berhasil disimpan.',

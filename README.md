@@ -42,13 +42,13 @@ Platform ini menggabungkan katalog edukasi dan produk teknik, ruang belajar vide
 - **Webhook & Sinkronisasi Status (`POST /api/payment/notification`, `GET /api/transactions/{order_id}/sync-status`)**: Validasi *signature key* dan kecocokan nominal `gross_amount`, pembaruan status transaksi, pembukaan akses otomatis pada `akses_produks`, pengiriman email konfirmasi pembayaran (`PembayaranBerhasilMail` / `PembayaranBerhasilNotification`), serta kwitansi selesai bayar (`/checkout/sukses`).
 
 ### 5. Layanan, Konsultasi WhatsApp & Lead Tracking
-- Halaman layanan (`/layanan`) dan formulir kontak/konsultasi (`/kontak`, `POST /api/contact`).
-- Penyimpanan pesan konsultasi pada tabel `pesan_leads`, pembuatan tautan WhatsApp otomatis (`WhatsAppService`), notifikasi email ke Admin (`KonsultasiBaruNotification`), serta pelacakan status & balasan Admin oleh pengguna pada `/layanan-saya`.
+- Halaman layanan (`/layanan`) dan formulir kontak/konsultasi (`/kontak`, `POST /api/contact`) dengan dukungan auto-prefill pengguna terautentikasi, pilihan topik & layanan terkait, nomor WhatsApp, serta panel **Konsultasi Cepat WhatsApp**.
+- Penyimpanan pesan konsultasi pada tabel `pesan_leads` lengkap dengan kode tiket (`REQ-xxxxx`), pembuatan tautan WhatsApp otomatis (`WhatsAppService`), notifikasi email ke Admin (`KonsultasiBaruNotification`), notifikasi email balasan Admin ke pengirim (`BalasanKonsultasiNotification`), serta pelacakan status & balasan Admin oleh pengguna pada `/layanan-saya`.
 
 ### 6. Panel Admin (`/admin`)
 - Pengelolaan **Kursus** (`/admin/kursus`), **Produk Digital** (`/admin/produk-digital`), dan **Proyek** (`/admin/proyek`).
 - Formulir **Tambah & Edit Terpadu** (`/admin/{type}/tambah`, `/admin/{type}/{id}/edit`) untuk mengisi seluruh data database: judul, tingkatan standar (`Pemula` / `Menengah` / `Lanjutan`), format, harga, deskripsi, daftar `manfaat`, daftar `yang_didapatkan`, `persyaratan`, thumbnail, tautan video YouTube / berkas ZIP/kode, lampiran PDF privat, serta penyusun kurikulum (`produk_materis`).
-- Pengelolaan **Pesanan & Transaksi** (`/admin/pesanan`), **Konsultasi & Prospek** (`/admin/konsultasi`, `/admin/prospek`), serta statistik & ekspor transaksi CSV (`/api/admin/dashboard`, `/api/admin/transactions/export`).
+- Pengelolaan **Pesanan & Transaksi** (`/admin/pesanan`), **Konsultasi & Prospek** (`/admin/konsultasi`, `/admin/prospek`) beserta pencatatan prospek manual, pembaruan status (`New` / `Follow Up` / `Closed`), balasan email & pintasan balas WhatsApp, serta statistik dan ekspor transaksi CSV (`/api/admin/dashboard`, `/api/admin/transactions/export`).
 
 ---
 
@@ -86,7 +86,7 @@ Platform ini menggabungkan katalog edukasi dan produk teknik, ruang belajar vide
 │   │   └── Requests/
 │   ├── Mail/                       # PembayaranBerhasilMail, SelamatDatangMail
 │   ├── Models/                     # User, Produk, ProdukMateri, KategoriProduk, AksesProduk, Transaksi, DetailTransaksi, PesanLead
-│   ├── Notifications/              # KonsultasiBaruNotification, PembayaranBerhasilNotification, VerifyEmailNotification, ResetPasswordNotification, UserBaruNotification
+│   ├── Notifications/              # BalasanKonsultasiNotification, KonsultasiBaruNotification, PembayaranBerhasilNotification, VerifyEmailNotification, ResetPasswordNotification, UserBaruNotification
 │   ├── Services/                   # CalculatorService, MidtransService, WhatsAppService
 │   └── Support/                    # LevelNormalizer, ProductDetailFormatter
 ├── config/
@@ -96,10 +96,10 @@ Platform ini menggabungkan katalog edukasi dan produk teknik, ruang belajar vide
 │   ├── migrations/
 │   └── seeders/                    # DatabaseSeeder, UserSeeder, TechnovaDataSeeder, TransaksiSeeder, DetailTransaksiSeeder
 ├── resources/js/
-│   ├── Components/                 # Navbar, Footer, FilterDropdown, TablePagination, HardwareIllustration
+│   ├── Components/                 # Navbar, Footer, FilterDropdown, TablePagination, HardwareIllustration, WhatsAppFloating
 │   ├── Layouts/                    # PortalLayout, AdminLayout
 │   ├── Pages/                      # Welcome, About, Contact, Dashboard, Kursus, ProdukDigital, Proyek, Layanan, MateriBelajar, Admin/*, Checkout/*, Kalkulator/*, Auth/*
-│   └── utils/                      # catalogSort.js, formatLevel.js, youtube.js
+│   └── utils/                      # catalogSort.js, csrf.js, formatLevel.js, youtube.js
 ├── routes/
 │   ├── api.php
 │   └── web.php
@@ -177,8 +177,8 @@ Variabel lingkungan utama yang digunakan aplikasi (lihat [`.env.example`](.env.e
 
 | Kategori | Variabel | Keterangan |
 | --- | --- | --- |
-| **Aplikasi & Mail** | `APP_URL`, `MAIL_MAILER`, `MAIL_HOST`, `MAIL_PORT`, `MAIL_USERNAME`, `MAIL_PASSWORD`, `MAIL_FROM_ADDRESS` | Digunakan untuk tautan verifikasi email, reset password, notifikasi pembayaran, dan notifikasi konsultasi baru ke Admin. |
-| **Midtrans** | `MIDTRANS_MERCHANT_ID`, `MIDTRANS_CLIENT_KEY`, `MIDTRANS_SERVER_KEY`, `MIDTRANS_IS_PRODUCTION` | Kredensial Snap & Core API Midtrans (`false` untuk Sandbox, `true` untuk Production). |
+| **Aplikasi & Mail** | `APP_URL`, `MAIL_MAILER`, `MAIL_HOST`, `MAIL_PORT`, `MAIL_USERNAME`, `MAIL_PASSWORD`, `MAIL_FROM_ADDRESS` | Digunakan untuk tautan verifikasi email, reset password, notifikasi pembayaran, notifikasi konsultasi baru ke Admin, dan email balasan konsultasi ke pengguna. |
+| **Midtrans** | `MIDTRANS_MERCHANT_ID`, `MIDTRANS_CLIENT_KEY`, `MIDTRANS_SERVER_KEY`, `MIDTRANS_SIGNATURE_KEY`, `MIDTRANS_IS_PRODUCTION` | Kredensial Snap & Core API Midtrans (`false` untuk Sandbox, `true` untuk Production). |
 | **Google SSO** | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REDIRECT_URI` | Kredensial OAuth 2.0 Google untuk tombol *Sign in with Google* (default callback `${APP_URL}/auth/google/callback`). |
 | **WhatsApp** | `TECHNOVA_WHATSAPP_NUMBER` | Nomor WhatsApp bisnis tujuan untuk pengalihan konsultasi layanan (format `628...`). |
 
@@ -206,6 +206,9 @@ Berdasarkan `Database\Seeders\UserSeeder`:
 - **Admin (`auth`, `admin`)**: `/admin/kursus`, `/admin/produk-digital`, `/admin/proyek`, `/admin/{type}/tambah`, `/admin/{type}/{id}/edit`, `/admin/pesanan`, `/admin/konsultasi`, `/admin/prospek`
 
 ### Endpoint API Utama (`routes/api.php`)
+- **Autentikasi API**:
+  - `POST /api/register`, `POST /api/login`, `POST /api/forgot-password`, `POST /api/reset-password`
+  - `POST /api/logout`, `POST /api/email/verification-notification` (`auth:sanctum`)
 - **Publik & Katalog**:
   - `GET /api/home`, `GET /api/search`
   - `GET /api/services`, `GET /api/services/{id}`, `POST /api/services/request`
@@ -223,7 +226,7 @@ Berdasarkan `Database\Seeders\UserSeeder`:
 - **Admin (`auth:sanctum`, `admin`)**:
   - `GET /api/admin/dashboard`, `GET /api/admin/search`
   - `apiResource /api/admin/products` + `/api/admin/products/{product}/materis`
-  - `GET /api/admin/leads`, `PATCH /api/admin/leads/{id}/status`, `POST /api/admin/leads/{id}/respond`, `DELETE /api/admin/leads/{id}`
+  - `GET /api/admin/leads`, `POST /api/admin/leads`, `GET /api/admin/leads/{id}`, `PATCH /api/admin/leads/{id}/status`, `POST /api/admin/leads/{id}/respond`, `DELETE /api/admin/leads/{id}`
   - `GET /api/admin/transactions`, `GET /api/admin/transactions/export`, `POST /api/admin/transactions/{order_id}/verify-unlock`, `POST /api/admin/access-rights`
 
 ---
@@ -243,4 +246,4 @@ vendor/bin/pint --dirty --test
 npm run build
 ```
 
-> Suite pengujian otomatis proyek mencakup **97 test cases (885 assertions)** yang mencakup autentikasi, Google SSO, manajemen produk & materi admin, akses konten privat, kalkulator teknik, alur checkout & webhook Midtrans, layanan konsultasi, serta audit keamanan.
+> Suite pengujian otomatis proyek mencakup **99 test cases (913 assertions)** yang mencakup autentikasi, Google SSO, manajemen produk & materi admin, akses konten privat, kalkulator teknik, alur checkout & webhook Midtrans, kontak/konsultasi & balasan Admin, serta audit keamanan.

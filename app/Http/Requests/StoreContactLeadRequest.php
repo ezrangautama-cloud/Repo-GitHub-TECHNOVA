@@ -16,18 +16,32 @@ class StoreContactLeadRequest extends FormRequest
     }
 
     /**
-     * Siapkan alias field dari form Figma (nama, konteks_proyek) sebelum validasi.
+     * Siapkan alias field dari form kontak/Figma sebelum validasi.
      */
     protected function prepareForValidation(): void
     {
         $merges = [];
 
         if (! $this->filled('nama_pengirim') && $this->filled('nama')) {
-            $merges['nama_pengirim'] = (string) $this->input('nama');
+            $merges['nama_pengirim'] = trim((string) $this->input('nama'));
         }
 
-        if (! $this->filled('pesan') && $this->filled('konteks_proyek')) {
-            $merges['pesan'] = (string) $this->input('konteks_proyek');
+        if (! $this->filled('pesan')) {
+            $fallbackMessage = $this->input('konteks_proyek')
+                ?? $this->input('konteks')
+                ?? $this->input('deskripsi');
+
+            if (is_string($fallbackMessage) && trim($fallbackMessage) !== '') {
+                $merges['pesan'] = trim($fallbackMessage);
+            }
+        }
+
+        if (! $this->filled('no_whatsapp') && $this->filled('whatsapp')) {
+            $merges['no_whatsapp'] = trim((string) $this->input('whatsapp'));
+        }
+
+        if (! $this->filled('jenis_pertanyaan') && $this->filled('jenis')) {
+            $merges['jenis_pertanyaan'] = trim((string) $this->input('jenis'));
         }
 
         if (! empty($merges)) {

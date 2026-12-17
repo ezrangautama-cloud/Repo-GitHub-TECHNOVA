@@ -3,9 +3,13 @@
 namespace Tests\Feature\Api;
 
 use App\Models\KategoriProduk;
+use App\Models\PesanLead;
 use App\Models\Produk;
 use App\Models\User;
+use App\Notifications\BalasanKonsultasiNotification;
+use App\Notifications\KonsultasiBaruNotification;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Notification;
 use Tests\TestCase;
 
 class ContactLeadTest extends TestCase
@@ -220,5 +224,93 @@ class ContactLeadTest extends TestCase
         $this->assertDatabaseMissing('pesan_leads', [
             'nama_pengirim' => 'Tamu Preview',
         ]);
+    }
+
+    public function test_kontak_page_renders_props_and_accepts_kontak_form_aliases(): void
+    {
+        Notification::fake();
+
+        $admin = User::factory()->create(['role' => 'Admin']);
+        $user = User::factory()->create(['role' => 'Customer']);
+        $kat = KategoriProduk::create(['nama_kategori' => 'IoT & Electronics']);
+        Produk::create([
+            'id_kategori' => $kat->id,
+            'nama_produk' => 'Audit Sistem IoT',
+            'harga' => 0,
+        ]);
+
+        $this->actingAs($user)
+            ->get('/kontak')
+            ->assertOk()
+            ->assertInertia(fn ($page) => $page
+                ->component('Contact')
+                ->where('whatsappNumber', fn ($val) => ! empty($val))
+                ->has('serviceOptions', 1)
+            );
+
+        $response = $this->actingAs($user, 'sanctum')->postJson('/api/contact', [
+            'nama' => 'Ezra Pengguna',
+            'email' => 'ezra@example.com',
+            'whatsapp' => '081234567899',
+            'jenis' => 'Prototipe & Proyek IoT',
+            'konteks' => 'Kami butuh konsultasi pembuatan node LoRa.',
+            'tipe_konsultasi' => 'general',
+        ]);
+
+        $response->assertStatus(201);
+        $this->assertStringContainsString('Prototipe', $response->json('data.formatted_message'));
+        $this->assertDatabaseHas('pesan_leads', [
+            'id_user' => $user->id,
+            'nama_pengirim' => 'Ezra Pengguna',
+            'email' => 'ezra@example.com',
+            'no_whatsapp' => '6281234567899',
+        ]);
+
+        Notification::assertSentTo($admin, KonsultasiBaruNotification::class);
+    }
+
+    public function test_admin_can_create_prospek_and_respond_with_email_notification(): void
+    {
+        Notification::fake();
+
+        $admin = User::factory()->create(['role' => 'Admin']);
+        $customer = User::factory()->create(['role' => 'Customer', 'email' => 'klien@example.com']);
+
+        $createRes = $this->actingAs($admin, 'sanctum')->postJson('/api/admin/leads', [
+            'nama_pengirim' => 'PT Energi Baru',
+            'email' => 'klien@example.com',
+            'no_whatsapp' => '081299988877',
+            'pesan' => 'Butuh penawaran sistem monitoring PLTS.',
+            'status_lead' => 'Follow Up',
+            'tipe_konsultasi' => 'service',
+        ]);
+
+        $createRes->assertStatus(201)
+            ->assertJsonPath('data.status_lead', 'Follow Up');
+
+        $leadId = $createRes->json('data.id');
+
+        $respondRes = $this->actingAs($admin, 'sanctum')->postJson("/api/admin/leads/{$leadId}/respond", [
+            'admin_response' => 'Silakan jadwalkan survei teknis minggu depan.',
+            'status_lead' => 'Closed',
+        ]);
+
+        $respondRes->assertOk()
+            ->assertJsonPath('data.status_lead', 'Closed')
+            ->assertJsonPath('data.admin_response', 'Silakan jadwalkan survei teknis minggu depan.');
+
+        Notification::assertSentOnDemand(BalasanKonsultasiNotification::class);
+
+        $lead = PesanLead::find($leadId);
+        $this->assertNotNull($lead);
+        $this->assertSame('Closed', $lead->status_lead);
+
+        $this->actingAs($customer, 'sanctum')->getJson('/api/my-services')
+            ->assertOk()
+            ->assertJsonFragment([
+                'kode_permintaan' => $lead->kode_permintaan,
+                'admin_response' => 'Silakan jadwalkan survei teknis minggu depan.',
+                'status_label' => 'Selesai',
+            ]);
     }
 }

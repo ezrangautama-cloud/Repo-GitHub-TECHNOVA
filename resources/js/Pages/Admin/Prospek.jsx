@@ -1,180 +1,205 @@
-import React, { useState } from 'react';
-import { Head } from '@inertiajs/react';
+import React, { useEffect, useState } from 'react';
+import { Head, Link } from '@inertiajs/react';
 import AdminLayout from '@/Layouts/AdminLayout';
+import { buildCsrfHeaders } from '@/utils/csrf';
 
 export default function Prospek() {
     const [searchQuery, setSearchQuery] = useState('');
     const [statusFilter, setStatusFilter] = useState('Semua status');
     const [isAddModalOpen, setIsAddModalOpen] = useState(false);
     const [selectedLead, setSelectedLead] = useState(null);
+    const [loading, setLoading] = useState(true);
+    const [saving, setSaving] = useState(false);
     const [toastMessage, setToastMessage] = useState('');
-
-    const initialLeads = [
-        {
-            id: 1,
-            prospek: 'Rina Pratama',
-            perusahaan: 'Pribadi',
-            minat: 'Prototipe IoT',
-            penanggungJawab: 'Dimas',
-            status: 'Baru',
-            email: 'rina.pratama@gmail.com',
-            telepon: '+62 813 2345 6789',
-            catatan: 'Tertarik membuat prototype monitoring suhu & kelembaban berbasis ESP32.'
-        },
-        {
-            id: 2,
-            prospek: 'Lab Teknik UNS',
-            perusahaan: 'Universitas',
-            minat: 'Modernisasi laboratorium',
-            penanggungJawab: 'Nadia',
-            email: 'lab.elektro@uns.ac.id',
-            telepon: '+62 271 646994',
-            status: 'Terkualifikasi',
-            catatan: 'Pengadaan modul praktikum instrumentasi industri dan IoT untuk 40 workstation.'
-        },
-        {
-            id: 3,
-            prospek: 'PT Surya Energi',
-            perusahaan: 'Industri',
-            minat: 'Pemantauan PLTS',
-            penanggungJawab: 'Dimas',
-            email: 'procurement@suryaenergi.co.id',
-            telepon: '+62 21 5567 8900',
-            status: 'Tindak lanjut',
-            catatan: 'Proposal sistem SCADA dan dashboard analitik PLTS rooftop kapasitas 500kWp.'
-        },
-        {
-            id: 4,
-            prospek: 'Fahmi Akbar',
-            perusahaan: 'Pribadi',
-            minat: 'Kursus ESP32',
-            penanggungJawab: 'Ayu',
-            email: 'fahmi.akbar@student.id',
-            telepon: '+62 857 1234 5678',
-            status: 'Terkualifikasi',
-            catatan: 'Mendaftar kursus intensif ESP32 tingkat lanjut untuk persiapan tugas akhir.'
-        },
-        {
-            id: 5,
-            prospek: 'SMK Teknologi',
-            perusahaan: 'Sekolah',
-            minat: 'Modul Instrumentasi',
-            penanggungJawab: 'Nadia',
-            email: 'info@smkteknologi.sch.id',
-            telepon: '+62 22 7800 1234',
-            status: 'Tindak lanjut',
-            catatan: 'Pelatihan guru vokasi dan pengadaan 15 kit sensor otomasi industri.'
-        },
-        {
-            id: 6,
-            prospek: 'Aruna Systems',
-            perusahaan: 'Industri',
-            minat: 'Konsultasi DAQ',
-            penanggungJawab: 'Dimas',
-            email: 'contact@arunasystems.tech',
-            telepon: '+62 21 8899 7766',
-            status: 'Baru',
-            catatan: 'Kebutuhan data acquisition kecepatan tinggi dengan sampling rate 100kS/s.'
-        },
-    ];
-
-    const [leads, setLeads] = useState(initialLeads);
-
-    const metrics = [
-        {
-            key: 'baru',
-            label: 'PROSPEK BARU',
-            value: '12',
-            sub: '+4 hari ini',
-        },
-        {
-            key: 'terkualifikasi',
-            label: 'TERKUALIFIKASI',
-            value: '36',
-            sub: '28%',
-        },
-        {
-            key: 'tindak_lanjut',
-            label: 'TINDAK LANJUT',
-            value: '18',
-            sub: '6 terlambat',
-        },
-        {
-            key: 'konversi',
-            label: 'KONVERSI',
-            value: '22%',
-            sub: '+3.1%',
-        },
-    ];
-
-    const filteredLeads = leads.filter((item) => {
-        const matchesSearch =
-            item.prospek.toLowerCase().includes(searchQuery.toLowerCase()) ||
-            item.perusahaan.toLowerCase().includes(searchQuery.toLowerCase()) ||
-            item.minat.toLowerCase().includes(searchQuery.toLowerCase()) ||
-            item.penanggungJawab.toLowerCase().includes(searchQuery.toLowerCase());
-        const matchesStatus =
-            statusFilter === 'Semua status' || item.status.toLowerCase() === statusFilter.toLowerCase();
-        return matchesSearch && matchesStatus;
-    });
+    const [leads, setLeads] = useState([]);
 
     const showToast = (msg) => {
         setToastMessage(msg);
         setTimeout(() => setToastMessage(''), 3500);
     };
 
-    const handleCreateLead = (e) => {
+    const loadLeads = () => {
+        setLoading(true);
+        fetch('/api/admin/leads?per_page=100', {
+            credentials: 'same-origin',
+            headers: { Accept: 'application/json' },
+        })
+            .then((res) => (res.ok ? res.json() : null))
+            .then((json) => {
+                const rows = Array.isArray(json?.data?.data)
+                    ? json.data.data
+                    : Array.isArray(json?.data)
+                      ? json.data
+                      : [];
+                setLeads(rows);
+            })
+            .catch(() => {})
+            .finally(() => setLoading(false));
+    };
+
+    useEffect(() => {
+        loadLeads();
+    }, []);
+
+    const newCount = leads.filter((l) => l.status_lead === 'New').length;
+    const followUpCount = leads.filter((l) => l.status_lead === 'Follow Up').length;
+    const closedCount = leads.filter((l) => l.status_lead === 'Closed').length;
+
+    const metrics = [
+        {
+            key: 'total',
+            label: 'TOTAL PROSPEK',
+            value: String(leads.length),
+            sub: 'Tercatat di database',
+        },
+        {
+            key: 'baru',
+            label: 'PROSPEK BARU',
+            value: String(newCount),
+            sub: 'Status New',
+        },
+        {
+            key: 'follow_up',
+            label: 'TINDAK LANJUT',
+            value: String(followUpCount),
+            sub: 'Status Follow Up',
+        },
+        {
+            key: 'closed',
+            label: 'SELESAI DITANGGAPI',
+            value: String(closedCount),
+            sub: 'Status Closed',
+        },
+    ];
+
+    const filteredLeads = leads.filter((item) => {
+        const term = searchQuery.toLowerCase();
+        const topic = (
+            item.data_tambahan?.service_name ||
+            item.data_tambahan?.jenis_pertanyaan ||
+            item.tipe_konsultasi ||
+            ''
+        ).toLowerCase();
+        const matchesSearch =
+            !term ||
+            (item.nama_pengirim || '').toLowerCase().includes(term) ||
+            (item.kode_permintaan || '').toLowerCase().includes(term) ||
+            (item.email || '').toLowerCase().includes(term) ||
+            (item.no_whatsapp || '').toLowerCase().includes(term) ||
+            topic.includes(term) ||
+            (item.pesan || '').toLowerCase().includes(term);
+
+        const matchesStatus =
+            statusFilter === 'Semua status' || item.status_lead === statusFilter;
+
+        return matchesSearch && matchesStatus;
+    });
+
+    const handleCreateLead = async (e) => {
         e.preventDefault();
         const formData = new FormData(e.target);
-        const newLead = {
-            id: leads.length + 1,
-            prospek: formData.get('prospek') || 'Prospek Baru',
-            perusahaan: formData.get('perusahaan') || 'Pribadi',
-            minat: formData.get('minat') || 'Konsultasi IoT',
-            penanggungJawab: formData.get('penanggungJawab') || 'Dimas',
-            status: formData.get('status') || 'Baru',
-            email: formData.get('email') || '-',
-            telepon: formData.get('telepon') || '-',
-            catatan: formData.get('catatan') || 'Catatan prospek baru.'
-        };
-        setLeads([newLead, ...leads]);
-        setIsAddModalOpen(false);
-        showToast('Prospek baru berhasil ditambahkan!');
+        setSaving(true);
+
+        try {
+            const res = await fetch('/api/admin/leads', {
+                method: 'POST',
+                credentials: 'same-origin',
+                headers: buildCsrfHeaders({
+                    'Content-Type': 'application/json',
+                }),
+                body: JSON.stringify({
+                    nama_pengirim: String(formData.get('prospek') || '').trim(),
+                    email: String(formData.get('email') || '').trim() || null,
+                    no_whatsapp: String(formData.get('telepon') || '').trim() || null,
+                    pesan: String(formData.get('catatan') || '').trim(),
+                    status_lead: String(formData.get('status') || 'New'),
+                    tipe_konsultasi: 'service',
+                    data_tambahan: {
+                        perusahaan: String(formData.get('perusahaan') || 'Pribadi'),
+                        jenis_pertanyaan: String(formData.get('minat') || 'Konsultasi'),
+                        penanggung_jawab: String(formData.get('penanggungJawab') || 'Tim Admin'),
+                    },
+                }),
+            });
+
+            const json = await res.json().catch(() => ({}));
+            if (!res.ok) {
+                showToast(json?.message || 'Gagal menyimpan prospek baru.');
+                return;
+            }
+
+            setIsAddModalOpen(false);
+            loadLeads();
+            showToast('Prospek baru berhasil disimpan ke database!');
+        } catch {
+            showToast('Terjadi kesalahan jaringan.');
+        } finally {
+            setSaving(false);
+        }
+    };
+
+    const handleUpdateStatus = async (leadId, statusLead) => {
+        try {
+            const res = await fetch(`/api/admin/leads/${leadId}/status`, {
+                method: 'PATCH',
+                credentials: 'same-origin',
+                headers: buildCsrfHeaders({
+                    'Content-Type': 'application/json',
+                }),
+                body: JSON.stringify({ status_lead: statusLead }),
+            });
+
+            if (res.ok) {
+                showToast(`Status prospek diperbarui menjadi ${statusLead}`);
+                setSelectedLead(null);
+                loadLeads();
+            } else {
+                showToast('Gagal memperbarui status prospek.');
+            }
+        } catch {
+            showToast('Terjadi kesalahan jaringan.');
+        }
     };
 
     return (
         <AdminLayout activeMenu="prospek" pageTitle="Pengelolaan prospek">
             <Head title="Pengelolaan Prospek - TECHNOVA" />
 
-            {/* Notification Toast */}
             {toastMessage && (
-                <div className="fixed bottom-6 right-6 z-50 bg-[#061426] text-white px-5 py-3 rounded-xl shadow-xl border border-cyan-500/40 flex items-center gap-3 animate-fade-in">
-                    <span className="w-2.5 h-2.5 rounded-full bg-emerald-400"></span>
+                <div className="fixed bottom-6 right-6 z-50 bg-[#061426] text-white px-5 py-3 rounded-xl shadow-xl border border-cyan-500/40 flex items-center gap-3">
+                    <span className="w-2.5 h-2.5 rounded-full bg-emerald-400" />
                     <span className="text-sm font-medium">{toastMessage}</span>
                 </div>
             )}
 
-            {/* Header Section */}
             <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-6">
                 <div>
                     <h1 className="text-2xl lg:text-3xl font-extrabold text-[#0B1727] tracking-tight">
                         Pengelolaan prospek
                     </h1>
                     <p className="text-sm text-slate-500 mt-1">
-                        Kualifikasi pertanyaan dari layanan, kursus, produk, dan kanal konsultasi.
+                        Data prospek dan pertanyaan langsung dari halaman Kontak &amp; Konsultasi.
                     </p>
                 </div>
 
-                <button
-                    onClick={() => setIsAddModalOpen(true)}
-                    className="inline-flex items-center justify-center gap-1.5 bg-[#00F0FF] hover:bg-cyan-300 text-[#061426] font-bold px-4 py-2.5 rounded-xl text-xs transition shadow-xs cursor-pointer self-start md:self-auto active:scale-95"
-                >
-                    <span className="text-sm font-bold leading-none">+</span>
-                    <span>Tambah prospek</span>
-                </button>
+                <div className="flex items-center gap-2.5 self-start md:self-auto">
+                    <Link
+                        href="/admin/konsultasi"
+                        className="bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 font-bold px-4 py-2.5 rounded-xl text-xs transition"
+                    >
+                        Buka Kotak Masuk Konsultasi
+                    </Link>
+                    <button
+                        type="button"
+                        onClick={() => setIsAddModalOpen(true)}
+                        className="inline-flex items-center justify-center gap-1.5 bg-[#00F0FF] hover:bg-cyan-300 text-[#061426] font-bold px-4 py-2.5 rounded-xl text-xs transition shadow-xs cursor-pointer"
+                    >
+                        <span className="text-sm font-bold leading-none">+</span>
+                        <span>Tambah prospek</span>
+                    </button>
+                </div>
             </div>
 
-            {/* Metric Cards Row */}
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
                 {metrics.map((metric) => (
                     <div
@@ -194,122 +219,101 @@ export default function Prospek() {
                 ))}
             </div>
 
-            {/* Search & Filter Row */}
             <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 mb-6">
-                {/* Search Input Bar */}
                 <div className="relative w-full sm:w-80">
                     <input
                         type="text"
                         value={searchQuery}
                         onChange={(e) => setSearchQuery(e.target.value)}
-                        placeholder="Cari prospek..."
+                        placeholder="Cari prospek, kode, email, atau WA..."
                         className="w-full px-4 py-2.5 bg-white text-sm text-slate-800 placeholder-slate-400 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-cyan-400/40 focus:border-cyan-400 shadow-xs transition"
                     />
                     {searchQuery && (
                         <button
+                            type="button"
                             onClick={() => setSearchQuery('')}
-                            className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 text-xs p-1"
+                            className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 text-xs p-1 cursor-pointer"
                         >
-                            ✕
+                            &times;
                         </button>
                     )}
                 </div>
 
-                {/* Right Filter Actions */}
                 <div className="flex items-center gap-2.5 self-end sm:self-auto">
-                    {/* Status Select Dropdown */}
-                    <div className="relative">
-                        <select
-                            value={statusFilter}
-                            onChange={(e) => setStatusFilter(e.target.value)}
-                            className="appearance-none bg-white border border-slate-200 rounded-xl px-4 py-2.5 pr-9 text-xs font-bold text-slate-700 shadow-xs focus:outline-none focus:ring-2 focus:ring-cyan-400/40 cursor-pointer transition hover:border-slate-300"
-                        >
-                            <option value="Semua status">Semua status</option>
-                            <option value="Baru">Baru</option>
-                            <option value="Terkualifikasi">Terkualifikasi</option>
-                            <option value="Tindak lanjut">Tindak lanjut</option>
-                        </select>
-                        <span className="absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none text-slate-400">
-                            <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
-                                <path strokeLinecap="round" strokeLinejoin="round" d="M19 9l-7 7-7-7" />
-                            </svg>
-                        </span>
-                    </div>
-
-                    {/* Filter Button */}
-                    <button
-                        onClick={() => {
-                            if (statusFilter !== 'Semua status' || searchQuery) {
-                                setStatusFilter('Semua status');
-                                setSearchQuery('');
-                                showToast('Filter direset');
-                            } else {
-                                showToast('Menampilkan seluruh data prospek aktif');
-                            }
-                        }}
-                        className="flex items-center gap-2 bg-white border border-slate-200 hover:bg-slate-50 rounded-xl px-4 py-2.5 text-xs font-bold text-slate-700 shadow-xs transition cursor-pointer"
+                    <select
+                        value={statusFilter}
+                        onChange={(e) => setStatusFilter(e.target.value)}
+                        className="bg-white border border-slate-200 rounded-xl px-4 py-2.5 text-xs font-bold text-slate-700 shadow-xs cursor-pointer"
                     >
-                        <svg className="w-3.5 h-3.5 text-slate-600" fill="none" stroke="currentColor" strokeWidth="2.5" viewBox="0 0 24 24">
-                            <path strokeLinecap="round" strokeLinejoin="round" d="M3 6h18M6 12h12M10 18h4" />
-                        </svg>
-                        <span>Filter</span>
-                    </button>
+                        <option value="Semua status">Semua status</option>
+                        <option value="New">New</option>
+                        <option value="Follow Up">Follow Up</option>
+                        <option value="Closed">Closed</option>
+                    </select>
                 </div>
             </div>
 
-            {/* Main Data Table Card */}
             <div className="bg-white rounded-2xl border border-slate-200/80 p-6 shadow-xs overflow-hidden">
-                {/* Table Header Row */}
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-5 border-b border-slate-100">
                     <div>
-                        <h2 className="text-base font-bold text-slate-900">
-                            Semua prospek
-                        </h2>
+                        <h2 className="text-base font-bold text-slate-900">Semua prospek</h2>
                         <p className="text-xs text-slate-500 mt-0.5">
-                            Catatan operasional dengan status terkini dan tindakan pengelolaan
+                            Data disinkronkan secara langsung dengan tabel pesan &amp; konsultasi
                         </p>
                     </div>
-                    <span className="text-[11px] font-bold tracking-wider text-cyan-600 uppercase self-start sm:self-auto">
+                    <span className="text-[11px] font-bold tracking-wider text-cyan-600 uppercase">
                         {filteredLeads.length} DATA DITAMPILKAN
                     </span>
                 </div>
 
-                {/* Table Area */}
                 <div className="overflow-x-auto mt-4">
                     <table className="w-full text-left border-collapse">
                         <thead>
                             <tr className="bg-slate-50/80 rounded-xl text-[10px] font-bold text-slate-400 tracking-wider uppercase">
-                                <th className="py-3 px-4 rounded-l-xl">PROSPEK</th>
-                                <th className="py-3 px-4">PERUSAHAAN</th>
-                                <th className="py-3 px-4">MINAT</th>
-                                <th className="py-3 px-4">PENANGGUNG JAWAB</th>
+                                <th className="py-3 px-4 rounded-l-xl">KODE</th>
+                                <th className="py-3 px-4">PROSPEK</th>
+                                <th className="py-3 px-4">MINAT / TOPIK</th>
+                                <th className="py-3 px-4">KONTAK</th>
                                 <th className="py-3 px-4">STATUS</th>
                                 <th className="py-3 px-4 text-right rounded-r-xl">TINDAKAN</th>
                             </tr>
                         </thead>
                         <tbody className="divide-y divide-slate-100 text-xs">
-                            {filteredLeads.length > 0 ? (
+                            {loading ? (
+                                <tr>
+                                    <td colSpan="6" className="py-8 text-center text-slate-400 text-xs">
+                                        Memuat daftar prospek...
+                                    </td>
+                                </tr>
+                            ) : filteredLeads.length > 0 ? (
                                 filteredLeads.map((item) => (
-                                    <tr key={item.id} className="hover:bg-slate-50/60 transition group">
-                                        <td className="py-4 px-4 font-bold text-slate-900">
-                                            {item.prospek}
+                                    <tr key={item.id} className="hover:bg-slate-50/60 transition">
+                                        <td className="py-4 px-4 font-mono font-bold text-slate-700">
+                                            {item.kode_permintaan || `REQ-${item.id}`}
                                         </td>
-                                        <td className="py-4 px-4 text-slate-600 font-medium">
-                                            {item.perusahaan}
+                                        <td className="py-4 px-4 font-bold text-slate-900">
+                                            {item.nama_pengirim}
                                         </td>
                                         <td className="py-4 px-4 text-slate-700 font-medium">
-                                            {item.minat}
+                                            {item.data_tambahan?.jenis_pertanyaan ||
+                                                item.data_tambahan?.service_name ||
+                                                item.tipe_konsultasi ||
+                                                'Konsultasi'}
                                         </td>
-                                        <td className="py-4 px-4 text-slate-600 font-medium">
-                                            {item.penanggungJawab}
+                                        <td className="py-4 px-4 text-slate-600">
+                                            <div>{item.email || '-'}</div>
+                                            {item.no_whatsapp && (
+                                                <div className="text-[11px] text-emerald-700 font-mono">
+                                                    +{item.no_whatsapp}
+                                                </div>
+                                            )}
                                         </td>
-                                        <td className="py-4 px-4">
-                                            <span className="font-medium text-slate-800">
-                                                {item.status}
-                                            </span>
+                                        <td className="py-4 px-4 font-bold text-slate-800">
+                                            {item.status_lead}
                                         </td>
                                         <td className="py-4 px-4 text-right">
                                             <button
+                                                type="button"
                                                 onClick={() => setSelectedLead(item)}
                                                 className="inline-flex items-center gap-1 font-bold text-slate-900 hover:text-cyan-600 transition cursor-pointer"
                                             >
@@ -322,7 +326,7 @@ export default function Prospek() {
                             ) : (
                                 <tr>
                                     <td colSpan="6" className="py-8 text-center text-slate-400 text-xs">
-                                        Tidak ada prospek yang sesuai dengan kriteria pencarian.
+                                        Belum ada data prospek yang sesuai.
                                     </td>
                                 </tr>
                             )}
@@ -331,111 +335,96 @@ export default function Prospek() {
                 </div>
             </div>
 
-            {/* Modal Detail Prospek ("Buka ->") */}
+            {/* Modal Detail Prospek */}
             {selectedLead && (
-                <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs animate-fade-in">
+                <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs">
                     <div className="bg-white rounded-2xl w-full max-w-lg shadow-2xl border border-slate-200 overflow-hidden">
                         <div className="px-6 py-4 border-b border-slate-100 flex items-center justify-between">
                             <div>
                                 <h3 className="text-base font-bold text-slate-900">
-                                    Detail Prospek
+                                    Detail Prospek ({selectedLead.kode_permintaan})
                                 </h3>
                                 <p className="text-xs text-slate-500">
-                                    Informasi lengkap dan catatan kualifikasi
+                                    Perbarui status atau tindak lanjut prospek
                                 </p>
                             </div>
                             <button
+                                type="button"
                                 onClick={() => setSelectedLead(null)}
-                                className="text-slate-400 hover:text-slate-600 p-1"
+                                className="text-slate-400 hover:text-slate-600 p-1 cursor-pointer"
                             >
-                                <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M6 18L18 6M6 6l12 12" />
-                                </svg>
+                                &times;
                             </button>
                         </div>
 
                         <div className="p-6 space-y-4">
-                            <div className="grid grid-cols-2 gap-4">
+                            <div className="grid grid-cols-2 gap-3 text-xs">
                                 <div className="bg-slate-50 p-3.5 rounded-xl border border-slate-100">
-                                    <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">
+                                    <span className="text-[10px] font-bold text-slate-400 uppercase block">
                                         Nama Prospek
                                     </span>
-                                    <span className="text-xs font-bold text-slate-900 block mt-1">
-                                        {selectedLead.prospek}
+                                    <span className="font-bold text-slate-900 block mt-1">
+                                        {selectedLead.nama_pengirim}
                                     </span>
                                 </div>
                                 <div className="bg-slate-50 p-3.5 rounded-xl border border-slate-100">
-                                    <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">
-                                        Perusahaan / Kategori
+                                    <span className="text-[10px] font-bold text-slate-400 uppercase block">
+                                        Topik / Minat
                                     </span>
-                                    <span className="text-xs font-bold text-slate-900 block mt-1">
-                                        {selectedLead.perusahaan}
-                                    </span>
-                                </div>
-                            </div>
-
-                            <div className="grid grid-cols-2 gap-4">
-                                <div className="bg-slate-50 p-3.5 rounded-xl border border-slate-100">
-                                    <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">
-                                        Minat Layanan
-                                    </span>
-                                    <span className="text-xs font-bold text-slate-900 block mt-1">
-                                        {selectedLead.minat}
+                                    <span className="font-bold text-slate-900 block mt-1">
+                                        {selectedLead.data_tambahan?.jenis_pertanyaan ||
+                                            selectedLead.data_tambahan?.service_name ||
+                                            selectedLead.tipe_konsultasi}
                                     </span>
                                 </div>
                                 <div className="bg-slate-50 p-3.5 rounded-xl border border-slate-100">
-                                    <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">
-                                        Penanggung Jawab
-                                    </span>
-                                    <span className="text-xs font-bold text-slate-900 block mt-1">
-                                        {selectedLead.penanggungJawab}
-                                    </span>
-                                </div>
-                            </div>
-
-                            <div className="grid grid-cols-2 gap-4">
-                                <div className="bg-slate-50 p-3.5 rounded-xl border border-slate-100">
-                                    <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">
+                                    <span className="text-[10px] font-bold text-slate-400 uppercase block">
                                         Email
                                     </span>
-                                    <span className="text-xs font-mono text-slate-800 block mt-1">
-                                        {selectedLead.email}
+                                    <span className="font-mono text-slate-800 block mt-1 break-all">
+                                        {selectedLead.email || '-'}
                                     </span>
                                 </div>
                                 <div className="bg-slate-50 p-3.5 rounded-xl border border-slate-100">
-                                    <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">
-                                        Status
+                                    <span className="text-[10px] font-bold text-slate-400 uppercase block">
+                                        WhatsApp
                                     </span>
-                                    <span className="text-xs font-bold text-slate-900 block mt-1">
-                                        {selectedLead.status}
+                                    <span className="font-mono text-slate-800 block mt-1">
+                                        {selectedLead.no_whatsapp ? `+${selectedLead.no_whatsapp}` : '-'}
                                     </span>
                                 </div>
                             </div>
 
                             <div className="bg-slate-50 p-3.5 rounded-xl border border-slate-100">
-                                <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block mb-1">
-                                    Catatan Operasional
+                                <span className="text-[10px] font-bold text-slate-400 uppercase block mb-1">
+                                    Pesan / Catatan Kebutuhan
                                 </span>
-                                <p className="text-xs text-slate-600 leading-relaxed">
-                                    {selectedLead.catatan}
+                                <p className="text-xs text-slate-600 leading-relaxed whitespace-pre-line">
+                                    {selectedLead.pesan}
                                 </p>
                             </div>
 
-                            <div className="flex justify-end gap-2 pt-2">
+                            <div className="flex flex-wrap justify-end gap-2 pt-2">
                                 <button
+                                    type="button"
                                     onClick={() => setSelectedLead(null)}
-                                    className="px-4 py-2 text-xs font-bold text-slate-600 hover:bg-slate-100 rounded-xl"
+                                    className="px-4 py-2 text-xs font-bold text-slate-600 hover:bg-slate-100 rounded-xl cursor-pointer"
                                 >
                                     Tutup
                                 </button>
                                 <button
-                                    onClick={() => {
-                                        showToast(`Status prospek ${selectedLead.prospek} diperbarui`);
-                                        setSelectedLead(null);
-                                    }}
-                                    className="px-4 py-2 text-xs font-bold text-[#061426] bg-[#00F0FF] hover:bg-cyan-300 rounded-xl shadow-xs"
+                                    type="button"
+                                    onClick={() => handleUpdateStatus(selectedLead.id, 'Follow Up')}
+                                    className="px-4 py-2 text-xs font-bold text-amber-800 bg-amber-100 hover:bg-amber-200 rounded-xl cursor-pointer"
                                 >
-                                    Perbarui Status
+                                    Tandai Follow Up
+                                </button>
+                                <button
+                                    type="button"
+                                    onClick={() => handleUpdateStatus(selectedLead.id, 'Closed')}
+                                    className="px-4 py-2 text-xs font-bold text-[#061426] bg-[#00F0FF] hover:bg-cyan-300 rounded-xl cursor-pointer"
+                                >
+                                    Selesaikan (Closed)
                                 </button>
                             </div>
                         </div>
@@ -445,19 +434,18 @@ export default function Prospek() {
 
             {/* Modal Tambah Prospek */}
             {isAddModalOpen && (
-                <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs animate-fade-in">
+                <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs">
                     <div className="bg-white rounded-2xl w-full max-w-lg shadow-2xl border border-slate-200 overflow-hidden">
                         <div className="px-6 py-4 border-b border-slate-100 flex items-center justify-between">
                             <h3 className="text-base font-bold text-slate-900">
                                 Tambah Prospek Baru
                             </h3>
                             <button
+                                type="button"
                                 onClick={() => setIsAddModalOpen(false)}
-                                className="text-slate-400 hover:text-slate-600 p-1"
+                                className="text-slate-400 hover:text-slate-600 p-1 cursor-pointer"
                             >
-                                <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M6 18L18 6M6 6l12 12" />
-                                </svg>
+                                &times;
                             </button>
                         </div>
 
@@ -465,7 +453,7 @@ export default function Prospek() {
                             <div className="grid grid-cols-2 gap-3">
                                 <div>
                                     <label className="block text-xs font-bold text-slate-700 mb-1">
-                                        Nama Prospek
+                                        Nama Prospek *
                                     </label>
                                     <input
                                         name="prospek"
@@ -476,11 +464,11 @@ export default function Prospek() {
                                 </div>
                                 <div>
                                     <label className="block text-xs font-bold text-slate-700 mb-1">
-                                        Perusahaan / Kategori
+                                        Kategori / Instansi
                                     </label>
                                     <select
                                         name="perusahaan"
-                                        className="w-full px-3 py-2 text-xs border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-cyan-400 bg-white"
+                                        className="w-full px-3 py-2 text-xs border border-slate-200 rounded-xl bg-white"
                                     >
                                         <option value="Industri">Industri</option>
                                         <option value="Universitas">Universitas</option>
@@ -493,31 +481,28 @@ export default function Prospek() {
                             <div className="grid grid-cols-2 gap-3">
                                 <div>
                                     <label className="block text-xs font-bold text-slate-700 mb-1">
-                                        Minat Layanan
+                                        Minat Layanan *
                                     </label>
                                     <input
                                         name="minat"
                                         required
                                         placeholder="contoh: Prototipe IoT"
-                                        className="w-full px-3 py-2 text-xs border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-cyan-400"
+                                        className="w-full px-3 py-2 text-xs border border-slate-200 rounded-xl"
                                     />
                                 </div>
                                 <div>
                                     <label className="block text-xs font-bold text-slate-700 mb-1">
                                         Penanggung Jawab
                                     </label>
-                                    <select
+                                    <input
                                         name="penanggungJawab"
-                                        className="w-full px-3 py-2 text-xs border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-cyan-400 bg-white"
-                                    >
-                                        <option value="Dimas">Dimas</option>
-                                        <option value="Nadia">Nadia</option>
-                                        <option value="Ayu">Ayu</option>
-                                    </select>
+                                        defaultValue="Tim Admin"
+                                        className="w-full px-3 py-2 text-xs border border-slate-200 rounded-xl"
+                                    />
                                 </div>
                             </div>
 
-                            <div className="grid grid-cols-2 gap-3">
+                            <div className="grid grid-cols-3 gap-3">
                                 <div>
                                     <label className="block text-xs font-bold text-slate-700 mb-1">
                                         Email
@@ -526,7 +511,18 @@ export default function Prospek() {
                                         name="email"
                                         type="email"
                                         placeholder="email@domain.com"
-                                        className="w-full px-3 py-2 text-xs border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-cyan-400"
+                                        className="w-full px-3 py-2 text-xs border border-slate-200 rounded-xl"
+                                    />
+                                </div>
+                                <div>
+                                    <label className="block text-xs font-bold text-slate-700 mb-1">
+                                        WhatsApp
+                                    </label>
+                                    <input
+                                        name="telepon"
+                                        type="text"
+                                        placeholder="0812xxxxxxxx"
+                                        className="w-full px-3 py-2 text-xs border border-slate-200 rounded-xl"
                                     />
                                 </div>
                                 <div>
@@ -535,24 +531,25 @@ export default function Prospek() {
                                     </label>
                                     <select
                                         name="status"
-                                        className="w-full px-3 py-2 text-xs border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-cyan-400 bg-white"
+                                        className="w-full px-3 py-2 text-xs border border-slate-200 rounded-xl bg-white"
                                     >
-                                        <option value="Baru">Baru</option>
-                                        <option value="Terkualifikasi">Terkualifikasi</option>
-                                        <option value="Tindak lanjut">Tindak lanjut</option>
+                                        <option value="New">New</option>
+                                        <option value="Follow Up">Follow Up</option>
+                                        <option value="Closed">Closed</option>
                                     </select>
                                 </div>
                             </div>
 
                             <div>
                                 <label className="block text-xs font-bold text-slate-700 mb-1">
-                                    Catatan Kualifikasi
+                                    Catatan Kebutuhan *
                                 </label>
                                 <textarea
                                     name="catatan"
+                                    required
                                     rows="3"
                                     placeholder="Tuliskan catatan kebutuhan proyek atau konsultasi..."
-                                    className="w-full px-3 py-2 text-xs border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-cyan-400"
+                                    className="w-full px-3 py-2 text-xs border border-slate-200 rounded-xl"
                                 />
                             </div>
 
@@ -560,15 +557,16 @@ export default function Prospek() {
                                 <button
                                     type="button"
                                     onClick={() => setIsAddModalOpen(false)}
-                                    className="px-4 py-2 text-xs font-bold text-slate-600 hover:bg-slate-100 rounded-xl"
+                                    className="px-4 py-2 text-xs font-bold text-slate-600 hover:bg-slate-100 rounded-xl cursor-pointer"
                                 >
                                     Batal
                                 </button>
                                 <button
                                     type="submit"
-                                    className="px-4 py-2 text-xs font-bold text-[#061426] bg-[#00F0FF] hover:bg-cyan-300 rounded-xl shadow-xs"
+                                    disabled={saving}
+                                    className="px-4 py-2 text-xs font-bold text-[#061426] bg-[#00F0FF] hover:bg-cyan-300 rounded-xl shadow-xs cursor-pointer disabled:opacity-50"
                                 >
-                                    Simpan Prospek
+                                    {saving ? 'Menyimpan...' : 'Simpan Prospek'}
                                 </button>
                             </div>
                         </form>

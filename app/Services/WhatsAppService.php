@@ -58,21 +58,29 @@ class WhatsAppService
             'service' => $this->formatServiceMessage($nama, $pesan, $dataTambahan),
             'calculator_electrical' => $this->formatElectricalCalculatorMessage($nama, $pesan, $dataTambahan),
             'calculator_solar' => $this->formatSolarCalculatorMessage($nama, $pesan, $dataTambahan),
-            default => $this->formatGeneralMessage($nama, $pesan),
+            default => $this->formatGeneralMessage($nama, $pesan, $dataTambahan),
         };
     }
 
     /**
-     * format pesan umum.
+     * Format pesan umum / kontak proyek.
+     *
+     * @param  array<string, mixed>|null  $data
      */
-    public function formatGeneralMessage(string $nama, string $pesan): string
+    public function formatGeneralMessage(string $nama, string $pesan, ?array $data = null): string
     {
         $lines = [
             "Halo TECHNOVA, nama saya {$nama}.",
-            '',
-            'Pesan / Pertanyaan:',
-            $pesan,
         ];
+
+        $topic = (string) ($data['jenis_pertanyaan'] ?? $data['service_name'] ?? '');
+        if ($topic !== '') {
+            $lines[] = "Topik / Jenis Pertanyaan: *{$topic}*";
+        }
+
+        $lines[] = '';
+        $lines[] = 'Pesan / Pertanyaan:';
+        $lines[] = $pesan;
 
         return implode("\n", $lines);
     }

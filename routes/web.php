@@ -8,6 +8,7 @@ use App\Models\Produk;
 use App\Models\Transaksi;
 use App\Models\User;
 use App\Services\MidtransService;
+use App\Services\WhatsAppService;
 use App\Support\ProductDetailFormatter;
 use Illuminate\Auth\Events\Registered;
 use Illuminate\Foundation\Auth\EmailVerificationRequest;
@@ -514,8 +515,25 @@ Route::get('/tentang', function () {
     return Inertia::render('About');
 })->name('tentang');
 
-Route::get('/kontak', function () {
-    return Inertia::render('Contact');
+Route::get('/kontak', function (Request $request) {
+    $whatsAppService = app(WhatsAppService::class);
+    $services = Produk::whereHas('kategori', function ($q) {
+        $q->whereNotIn('nama_kategori', ['Digital Products', 'Courses', 'Projects']);
+    })
+        ->orderBy('nama_produk')
+        ->get(['id', 'nama_produk'])
+        ->map(fn (Produk $s): array => [
+            'id' => $s->id,
+            'nama_produk' => $s->nama_produk,
+        ]);
+
+    return Inertia::render('Contact', [
+        'whatsappNumber' => $whatsAppService->getTargetNumber(),
+        'quickWhatsappUrl' => $whatsAppService->buildWhatsAppUrl('Halo Tim TECHNOVA, saya ingin berkonsultasi mengenai layanan dan proyek.'),
+        'initialTopic' => $request->query('topik'),
+        'initialService' => $request->query('layanan'),
+        'serviceOptions' => $services,
+    ]);
 })->name('kontak');
 
 Route::get('/layanan', function () {

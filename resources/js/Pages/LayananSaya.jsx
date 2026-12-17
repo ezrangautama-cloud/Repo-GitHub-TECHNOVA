@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Head, usePage } from '@inertiajs/react';
 import PortalLayout from '@/Layouts/PortalLayout';
+import { buildCsrfHeaders } from '@/utils/csrf';
 
 export default function LayananSaya({ initialRequests = null }) {
     const { auth } = usePage().props;
@@ -99,26 +100,29 @@ export default function LayananSaya({ initialRequests = null }) {
 
         setIsSubmitting(true);
         try {
-            const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
             const res = await fetch('/api/services/request', {
                 method: 'POST',
-                headers: {
+                credentials: 'same-origin',
+                headers: buildCsrfHeaders({
                     'Content-Type': 'application/json',
-                    Accept: 'application/json',
-                    'X-CSRF-TOKEN': csrfToken,
-                },
+                }),
                 body: JSON.stringify({
                     tipe: formData.tipe,
                     nama: authUser?.name || 'Pengguna Website',
                     deskripsi: formData.deskripsi,
-                    email: formData.email,
-                    whatsapp: formData.whatsapp,
+                    email: formData.email || undefined,
+                    whatsapp: formData.whatsapp || undefined,
                 }),
             });
 
-            const json = await res.json();
+            const json = await res.json().catch(() => ({}));
+            if (!res.ok) {
+                showToast(json?.message || 'Gagal mengirim permintaan layanan. Periksa kembali isian Anda.');
+                return;
+            }
+
             const createdData = json?.data;
-            const newReqId = createdData?.id || `REQ-${Date.now()}`;
+            const newReqId = createdData?.kode_permintaan || createdData?.id || `REQ-${Date.now()}`;
 
             const newReq = {
                 id: newReqId,

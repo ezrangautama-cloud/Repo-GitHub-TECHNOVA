@@ -158,6 +158,17 @@ class ServiceController extends Controller
 
         KonsultasiBaruNotification::notifyAdmins($lead);
 
+        $formattedMessage = $this->whatsAppService->generateFormattedMessage(
+            tipeKonsultasi: 'service',
+            nama: $nama,
+            pesan: (string) $validated['deskripsi'],
+            dataTambahan: [
+                'service_name' => (string) $validated['tipe'],
+                'jenis_pertanyaan' => (string) $validated['tipe'],
+            ]
+        );
+        $whatsAppUrl = $this->whatsAppService->buildWhatsAppUrl($formattedMessage);
+
         return response()->json([
             'message' => 'Permintaan layanan berhasil diajukan.',
             'data' => [
@@ -169,6 +180,8 @@ class ServiceController extends Controller
                 'email' => $lead->email,
                 'whatsapp' => $lead->no_whatsapp,
                 'status' => 'Menunggu balasan',
+                'formatted_message' => $formattedMessage,
+                'whatsapp_url' => $whatsAppUrl,
                 'created_at' => $lead->created_at?->toIso8601String(),
             ],
         ], 201);

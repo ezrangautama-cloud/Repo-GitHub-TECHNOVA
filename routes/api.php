@@ -103,6 +103,7 @@ Route::middleware(['auth:sanctum', 'admin'])->prefix('admin')->group(function ()
     Route::delete('/products/{product}/materis/{materi}', [ProductManagementController::class, 'destroyMateri']);
 
     Route::get('/leads', [LeadManagementController::class, 'index']);
+    Route::post('/leads', [LeadManagementController::class, 'store']);
     Route::get('/leads/{id}', [LeadManagementController::class, 'show']);
     Route::patch('/leads/{id}/status', [LeadManagementController::class, 'updateStatus']);
     Route::post('/leads/{id}/respond', [LeadManagementController::class, 'respond']);
